@@ -1,0 +1,12 @@
+{
+  "LearningKey": "{learningKey}",
+  "ApprenticeshipId": 200048,
+  "Changes": [],
+  "Prices": [
+    {
+      "TrainingPrice": 7200,
+      "AssessmentPrice": 1800,
+      "EffectiveFrom": "2026-09-02"
+    }
+  ]
+}

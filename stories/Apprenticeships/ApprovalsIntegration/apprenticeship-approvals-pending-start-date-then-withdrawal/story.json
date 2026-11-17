@@ -1,6 +1,6 @@
 {
   "name": "Pending Start Date Change Then Withdrawal",
-  "description": "FLP-2089. SLD POSTs a draft apprenticeship, Commitments approves it, then SLD PUTs a new StartDate (2025-09-13) which the local Approvals stub answers EmployerApprovalRequested (pending). Earnings is still updated with the new start date and its episode is flagged FurtherApprovalNeeded, matching Learning. SLD then PUTs a withdrawal while the start date change is still pending. The withdrawal reaches Earnings (the outer API no longer holds it back, as it did under FLP-2107), and both flags stay set. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running): the expected events are waited for, then the ones that must not appear are checked.",
+  "description": "FLP-2089. SLD POSTs a draft apprenticeship, Commitments approves it, then SLD PUTs a new StartDate (2026-09-13) which the local Approvals stub answers EmployerApprovalRequested (pending). Earnings is still updated with the new start date and its episode is flagged FurtherApprovalNeeded, matching Learning. SLD then PUTs a withdrawal while the start date change is still pending. The withdrawal reaches Earnings (the outer API no longer holds it back, as it did under FLP-2107), and both flags stay set. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running): the expected events are waited for, then the ones that must not appear are checked.",
   "wipeOnRun": true,
   "tags": [
     "Approvals Integration"
@@ -61,7 +61,7 @@
       "expected": [
         {
           "field": "earningsStartDateWhilePending",
-          "value": "2025-09-13"
+          "value": "2026-09-13"
         }
       ]
     },
@@ -97,7 +97,7 @@
       "expected": [
         {
           "field": "WithdrawalDate",
-          "value": "2026-01-31"
+          "value": "2027-01-31"
         }
       ]
     },
@@ -109,7 +109,7 @@
       "expected": [
         {
           "field": "StartDate",
-          "value": "2025-09-13"
+          "value": "2026-09-13"
         }
       ]
     },
@@ -121,7 +121,7 @@
       "expected": [
         {
           "field": "StartDate",
-          "value": "2025-09-13"
+          "value": "2026-09-13"
         }
       ]
     },

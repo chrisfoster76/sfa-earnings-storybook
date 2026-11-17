@@ -1,6 +1,6 @@
 {
   "name": "Start Date Change Pending Approval, Then Employer Approved",
-  "description": "FLP-2090. SLD POSTs a draft apprenticeship, Commitments approves it, then SLD PUTs a new StartDate on the 13th, which the local Approvals stub answers EmployerApprovalRequested (pending). Both Learning and Earnings flag the episode FurtherApprovalNeeded and Earnings withholds payments. The employer then approves the change: Approvals publishes LearningChangeApprovedEvent (StartDate 2025-09-01 to 2025-09-13). Learning checks the change matches its current start date, clears its flag, echoes the change to Approvals (ApprovedLearningUpdatedEvent) and publishes EpisodeApprovedEvent. Earnings clears its flag and releases on-programme payments from the 13th. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running).",
+  "description": "FLP-2090. SLD POSTs a draft apprenticeship, Commitments approves it, then SLD PUTs a new StartDate on the 13th, which the local Approvals stub answers EmployerApprovalRequested (pending). Both Learning and Earnings flag the episode FurtherApprovalNeeded and Earnings withholds payments. The employer then approves the change: Approvals publishes LearningChangeApprovedEvent (StartDate 2026-09-01 to 2026-09-13). Learning checks the change matches its current start date, clears its flag, echoes the change to Approvals (ApprovedLearningUpdatedEvent) and publishes EpisodeApprovedEvent. Earnings clears its flag and releases on-programme payments from the 13th. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running).",
   "wipeOnRun": true,
   "tags": [
     "Approvals Integration"
@@ -70,7 +70,7 @@
       "expected": [
         {
           "field": "earningsStartDateWhilePending",
-          "value": "2025-09-13"
+          "value": "2026-09-13"
         }
       ]
     },
@@ -118,7 +118,7 @@
       "expected": [
         {
           "field": "StartDate",
-          "value": "2025-09-13"
+          "value": "2026-09-13"
         }
       ]
     },

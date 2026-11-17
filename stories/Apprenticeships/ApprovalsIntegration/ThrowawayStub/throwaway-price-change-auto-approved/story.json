@@ -1,0 +1,143 @@
+{
+  "name": "[THROWAWAY STUB] Price Change Auto-Approved",
+  "description": "NEEDS THE THROWAWAY APPROVALS STUB: stop das-commitments-stubs, then from C:\\code\\sfa\\das-commitments-stubs run `node C:\\code\\sfa\\misc\\sfa-earnings-storybook\\scripts\\throwaway-approvals-stub\\server.js`. Step 1 sets the stub's verdicts through its control endpoint and fails (404) against the normal stub. FLP-2148. SLD POSTs a draft apprenticeship (training 6400, EPA 1600), Commitments approves it, then SLD PUTs a changed price (training 7200, EPA 1800). The stub auto-approves Prices (in reality a reversal to the price Approvals already hold). The outer API clears Learning's flag and echoes the prices (top-level Prices, no Changes); Earnings takes the new price, isn't flagged, doesn't withhold, and releases on-programme payments at 9000. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally.",
+  "wipeOnRun": true,
+  "tags": [
+    "Approvals Integration",
+    "Needs Throwaway Approvals Stub"
+  ],
+  "steps": [
+    {
+      "name": "Set Throwaway Stub Verdicts (Prices=autoApproved)",
+      "verb": "PUT",
+      "route": "http://localhost:3999/_control/verdicts",
+      "body": {
+        "Prices": "autoApproved"
+      },
+      "extract": {}
+    },
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner and Learning Keys",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learning-keys.sql",
+      "extract": {
+        "learnerKey": "LearnerKey",
+        "learningKey": "LearningKey"
+      }
+    },
+    {
+      "name": "SLD Changes the Price (stub: Prices auto-approved)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put.json",
+      "extract": {}
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Learning has the new price",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "05-episode-prices.sql",
+      "expected": [
+        {
+          "field": "PriceCount",
+          "value": "1"
+        },
+        {
+          "field": "TrainingPrice",
+          "value": "7200"
+        },
+        {
+          "field": "EndPointAssessmentPrice",
+          "value": "1800"
+        }
+      ]
+    },
+    {
+      "name": "Learning episode does not need further approval",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "06-episode-further-approval-needed.sql",
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "False"
+        }
+      ]
+    },
+    {
+      "name": "Earnings has the new price",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "07-earnings-prices.sql",
+      "expected": [
+        {
+          "field": "AgreedPrice",
+          "value": "9000"
+        }
+      ]
+    },
+    {
+      "name": "Earnings episode does not need further approval",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "08-earnings-further-approval-needed.sql",
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "False"
+        }
+      ]
+    },
+    {
+      "name": "The prices are echoed to Approvals and on-programme payments released at 9000",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "10-eventhub-events.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "PricesOnlyEchoed",
+          "value": "1"
+        },
+        {
+          "field": "OnProgrammePaymentsAt9000",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Payments are not withheld and nothing else is echoed",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "10-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "Withholds",
+          "value": "0"
+        },
+        {
+          "field": "ApprovedLearningUpdates",
+          "value": "1"
+        }
+      ]
+    }
+  ]
+}

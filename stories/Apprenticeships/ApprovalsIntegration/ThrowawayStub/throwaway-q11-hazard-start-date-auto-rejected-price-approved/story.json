@@ -1,0 +1,180 @@
+{
+  "name": "[THROWAWAY STUB] KNOWN HAZARD Q11: Start Date Auto-Rejected, Price Approved, Payments Released",
+  "description": "NEEDS THE THROWAWAY APPROVALS STUB: stop das-commitments-stubs, then from C:\\code\\sfa\\das-commitments-stubs run `node C:\\code\\sfa\\misc\\sfa-earnings-storybook\\scripts\\throwaway-approvals-stub\\server.js`. Step 1 sets the stub's verdicts through its control endpoint and fails (404) against the normal stub. PINS A KNOWN BUG (FLP-1369 Q11): a PASS means the hazard is still present. SLD PUTs a new start date (2026-09-02) and a changed price from that date in one submission. The stub auto-rejects StartDate and leaves Prices pending, so nothing is echoed and Earnings withholds. The employer then approves the prices, which match what Learning holds, so Learning clears its flag and Earnings releases on-programme payments from the REJECTED start date. The fix belongs to Approvals (see approvals-integration.md, re-check 2026-11-10). Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally.",
+  "wipeOnRun": true,
+  "tags": [
+    "Approvals Integration",
+    "Needs Throwaway Approvals Stub"
+  ],
+  "steps": [
+    {
+      "name": "Set Throwaway Stub Verdicts (StartDate=AutoRejected, Prices=EmployerApprovalRequested)",
+      "verb": "PUT",
+      "route": "http://localhost:3999/_control/verdicts",
+      "body": {
+        "StartDate": "AutoRejected",
+        "Prices": "EmployerApprovalRequested"
+      },
+      "extract": {}
+    },
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner and Learning Keys",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learning-keys.sql",
+      "extract": {
+        "learnerKey": "LearnerKey",
+        "learningKey": "LearningKey"
+      }
+    },
+    {
+      "name": "SLD Changes the Start Date and the Price (stub: StartDate auto-rejected, Prices pending)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put.json",
+      "extract": {},
+      "delayMs": 10000
+    },
+    {
+      "name": "Capture the Earnings Flag While the Prices Are Pending",
+      "type": "Sql",
+      "connectionName": "Earnings",
+      "queryFile": "08-earnings-further-approval-needed.sql",
+      "extract": {
+        "earningsFlagWhilePending": "FurtherApprovalNeeded"
+      }
+    },
+    {
+      "name": "Capture the Echoes Sent at Ask Time",
+      "type": "Sql",
+      "connectionName": "EventHub",
+      "queryFile": "10-eventhub-events.sql",
+      "extract": {
+        "startDateOnlyEchoedAtAsk": "StartDateOnlyEchoed",
+        "echoesAtAsk": "ApprovedLearningUpdates"
+      }
+    },
+    {
+      "name": "Employer Approves the Prices",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.LearningChangeApprovedEvent",
+      "payloadFile": "09-learning-change-approved-event.json"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "At ask time, nothing was echoed",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "echoesAtAsk",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Earnings episode needed further approval while the prices were pending",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "earningsFlagWhilePending",
+          "value": "True"
+        }
+      ]
+    },
+    {
+      "name": "HAZARD: Learning episode no longer needs further approval",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "06-episode-further-approval-needed.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "False"
+        }
+      ]
+    },
+    {
+      "name": "HAZARD: Earnings episode no longer needs further approval",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "08-earnings-further-approval-needed.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "False"
+        }
+      ]
+    },
+    {
+      "name": "HAZARD: on-programme payments released at 9000 from the rejected start date",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "10-eventhub-events.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Withholds",
+          "value": "1"
+        },
+        {
+          "field": "PricesOnlyEchoed",
+          "value": "1"
+        },
+        {
+          "field": "EpisodeApprovals",
+          "value": "1"
+        },
+        {
+          "field": "OnProgrammePaymentsAt9000",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "The rejected start date is never echoed",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "10-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "StartDateOnlyEchoed",
+          "value": "0"
+        },
+        {
+          "field": "ApprovedLearningUpdates",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Learning and Earnings hold the rejected start date",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "07-earnings-prices.sql",
+      "expected": [
+        {
+          "field": "StartDate",
+          "value": "2026-09-02"
+        }
+      ]
+    }
+  ]
+}

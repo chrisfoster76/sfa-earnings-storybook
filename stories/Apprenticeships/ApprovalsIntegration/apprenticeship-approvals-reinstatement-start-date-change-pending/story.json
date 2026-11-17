@@ -33,7 +33,7 @@
     {
       "name": "SLD Removes the Apprenticeship",
       "verb": "DELETE",
-      "route": "/providers/10005077/learning/{learnerKey}?academicYear=2526",
+      "route": "/providers/10005077/learning/{learnerKey}?academicYear=2627",
       "extract": {}
     },
     {
@@ -53,7 +53,7 @@
       "expected": [
         {
           "field": "StartDate",
-          "value": "2025-09-13"
+          "value": "2026-09-13"
         },
         {
           "field": "PriceCount",
@@ -89,7 +89,7 @@
       "expected": [
         {
           "field": "StartDate",
-          "value": "2025-09-13"
+          "value": "2026-09-13"
         }
       ]
     },
