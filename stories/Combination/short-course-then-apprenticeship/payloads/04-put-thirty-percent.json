@@ -5,7 +5,7 @@
     "learnerRef": "string",
     "firstname": "John",
     "lastname": "Smith",
-    "dob": "2003-09-06",
+    "dob": "2004-09-06",
     "email": "john.smith@test.com",
     "hasEhcp": false
   },
@@ -14,8 +14,8 @@
       {
         "courseCode": "ZSC00001",
         "agreementId": "123",
-        "startDate": "2025-08-01",
-        "expectedEndDate": "2026-07-31",
+        "startDate": "2026-08-01",
+        "expectedEndDate": "2027-07-31",
         "completionDate": null,
         "withdrawalDate": null,
         "learningSupport": [],

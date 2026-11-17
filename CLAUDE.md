@@ -21,9 +21,10 @@ A recent breaking change means Earnings only calculates for learners that meet a
 2. Step 2: the existing `ApprenticeshipCreatedEvent`, renamed "Employer Approves the Draft Apprenticeship".
 3. Steps 3–4: "Get Learner Key" (keyed on `ApprovalsApprenticeshipId`, unchanged) and then the PUT.
 4. Renumber the payloads 01–04.
-5. Date shift:
-   - 2024-10-01 stories: **+2 years**. The calendar months stay the same, so `DeliveryPeriod` assertions still hold, and the window still has no 29 Feb.
-   - 2025-08-01 stories: **+1 year**. The academic-year assertions go up by one (2526→2627, 2627→2728).
+5. Date shift: **already done for every story (2026-11-17, FLP-2141)**; don't shift again.
+   - Each story moved by the fewest whole years that puts its own learner's start on or after 2026-08-01: +1 for 2025 and early-2026 starts, +2 for 2024-10 starts. DOBs and academic-year tokens moved by the same amount.
+   - Legacy priors moved with their story, so they still start before it.
+   - Not shifted: MOTesting and the real-ULN EnglishAndMaths stories, plus stories whose own learner already started on or after 2026-08-01.
 6. The expected amounts stay the same.
 
 Template: `stories/Apprenticeships/ApprovalsIntegration/apprenticeship-approvals-start-date-change-auto-approved`.

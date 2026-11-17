@@ -7,7 +7,7 @@
   ],
   "steps": [
     {
-      "name": "Commitments Approves Prior Apprenticeship #1, Standard 30, Ending 2026-03-31 (AY 25/26)",
+      "name": "Commitments Approves Prior Apprenticeship #1, Standard 30, Ending 2027-03-31 (AY 25/26)",
       "type": "Event",
       "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
       "payloadFile": "01-approve-prior-apprenticeship-1-event.json",
@@ -30,7 +30,7 @@
       "extract": {}
     },
     {
-      "name": "Commitments Approves Prior Apprenticeship #2, Standard 31, Ending 2026-06-30 (AY 25/26)",
+      "name": "Commitments Approves Prior Apprenticeship #2, Standard 31, Ending 2027-06-30 (AY 25/26)",
       "type": "Event",
       "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
       "payloadFile": "04-approve-prior-apprenticeship-2-event.json",

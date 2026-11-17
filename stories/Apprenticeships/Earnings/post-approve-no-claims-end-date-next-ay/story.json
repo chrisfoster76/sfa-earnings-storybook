@@ -1,6 +1,6 @@
 {
   "name": "Short Course - POST and Approve, Expected End Date Falls Into 26/27, No Claims",
-  "description": "SLD POSTs a short course starting in AY 25/26 (2026-06-01) with an expected end date that falls into AY 26/27 (2026-09-30), no milestones claimed. Employer approves it. No PUT, no milestone claims. Variant of `post-approve-no-claims` with the expected end date crossing the AY boundary rather than staying within AY 25/26. Also queries the AY 26/27 short course earnings endpoint and asserts only the 2627 completion earning is returned — not the 2526 ThirtyPercentLearningComplete milestone earning. **Gap story — currently fails**: the endpoint returns both the 2627 LearningComplete earning and a leaked 2526 ThirtyPercentLearningComplete earning that was never claimed.",
+  "description": "SLD POSTs a short course starting in AY 25/26 (2027-06-01) with an expected end date that falls into AY 26/27 (2027-09-30), no milestones claimed. Employer approves it. No PUT, no milestone claims. Variant of `post-approve-no-claims` with the expected end date crossing the AY boundary rather than staying within AY 25/26. Also queries the AY 26/27 short course earnings endpoint and asserts only the 2728 completion earning is returned — not the 2627 ThirtyPercentLearningComplete milestone earning. **Gap story — currently fails**: the endpoint returns both the 2728 LearningComplete earning and a leaked 2627 ThirtyPercentLearningComplete earning that was never claimed.",
   "wipeOnRun": true,
   "steps": [
     {
@@ -20,7 +20,7 @@
     {
       "name": "Get AY 26/27 Short Course Earnings",
       "verb": "GET",
-      "route": "/providers/10005077/shortCourses/earnings?academicYear=2627&collectionPeriod=1&page=1&pagesize=20",
+      "route": "/providers/10005077/shortCourses/earnings?academicYear=2728&collectionPeriod=1&page=1&pagesize=20",
       "extract": {
         "earningsTotal": "$.total",
         "earning0CollectionYear": "$.learners[0].courses[0].earnings[0].collectionYear",
@@ -32,15 +32,15 @@
   ],
   "assertions": [
     {
-      "name": "AY 26/27 earnings response returns the 2627 completion earning",
+      "name": "AY 26/27 earnings response returns the 2728 completion earning",
       "type": "Context",
       "expected": [
-        { "field": "earning0CollectionYear", "value": "2627" },
+        { "field": "earning0CollectionYear", "value": "2728" },
         { "field": "earning0Milestone", "value": "LearningComplete" }
       ]
     },
     {
-      "name": "AY 26/27 earnings response does not also return the unclaimed 2526 milestone earning",
+      "name": "AY 26/27 earnings response does not also return the unclaimed 2627 milestone earning",
       "type": "Context",
       "expected": [
         { "field": "earning1CollectionYear", "value": "<not set>" },

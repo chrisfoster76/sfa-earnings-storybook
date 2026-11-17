@@ -5,7 +5,7 @@
     "learnerRef": "string",
     "firstname": "Jamie",
     "lastname": "Taylor",
-    "dob": "1976-04-01",
+    "dob": "1977-04-01",
     "hasEhcp": false
   },
   "delivery": {
@@ -15,8 +15,8 @@
         "standardCode": 21,
         "learnAimRef": "ZPROG001",
         "agreementId": "123",
-        "startDate": "2026-04-01",
-        "expectedEndDate": "2028-03-31",
+        "startDate": "2027-04-01",
+        "expectedEndDate": "2029-03-31",
         "completionDate": null,
         "withdrawalDate": null,
         "pauseDate": null,
@@ -30,7 +30,7 @@
           {
             "trainingPrice": 6400,
             "epaoPrice": 1600,
-            "fromDate": "2026-04-01"
+            "fromDate": "2027-04-01"
           }
         ]
       }

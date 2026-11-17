@@ -1,1 +1,1 @@
-SELECT COUNT(*) AS [Count] FROM [Domain].[ApprenticeshipInstalment] WHERE [AcademicYear] != 2526
+SELECT COUNT(*) AS [Count] FROM [Domain].[ApprenticeshipInstalment] WHERE [AcademicYear] != 2627

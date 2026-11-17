@@ -5,7 +5,7 @@
     "learnerRef": "string",
     "firstname": "Jamie",
     "lastname": "Ellis",
-    "dob": "2000-01-01",
+    "dob": "2001-01-01",
     "email": "jamie.ellis@test.com",
     "hasEhcp": false
   },
@@ -16,11 +16,11 @@
         "standardCode": 21,
         "learnAimRef": "ZPROG001",
         "agreementId": "123",
-        "startDate": "2026-04-01",
-        "expectedEndDate": "2028-03-31",
+        "startDate": "2027-04-01",
+        "expectedEndDate": "2029-03-31",
         "completionDate": null,
         "withdrawalDate": null,
-        "pauseDate": "2026-06-01",
+        "pauseDate": "2027-06-01",
         "learningSupport": [],
         "care": {
           "careleaver": false,
@@ -31,7 +31,7 @@
           {
             "trainingPrice": 6400,
             "epaoPrice": 1600,
-            "fromDate": "2026-04-01"
+            "fromDate": "2027-04-01"
           }
         ],
         "percentageOfTrainingLeft": 100,
@@ -41,8 +41,8 @@
         "standardCode": 21,
         "learnAimRef": "ZPROG001",
         "agreementId": "123",
-        "startDate": "2026-07-01",
-        "expectedEndDate": "2028-05-30",
+        "startDate": "2027-07-01",
+        "expectedEndDate": "2029-05-30",
         "completionDate": null,
         "withdrawalDate": null,
         "pauseDate": null,
@@ -56,7 +56,7 @@
           {
             "trainingPrice": 6400,
             "epaoPrice": 1600,
-            "fromDate": "2026-04-01"
+            "fromDate": "2027-04-01"
           }
         ],
         "percentageOfTrainingLeft": 100,
