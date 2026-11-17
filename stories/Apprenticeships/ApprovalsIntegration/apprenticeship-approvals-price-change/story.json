@@ -41,6 +41,18 @@
   ],
   "assertions": [
     {
+      "name": "Learning stores the episode as paid by DAS (FundingPlatform DAS = 1)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "funding-platform.sql",
+      "expected": [
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        }
+      ]
+    },
+    {
       "name": "Learning has the new price",
       "type": "SQL",
       "connectionName": "Learning",

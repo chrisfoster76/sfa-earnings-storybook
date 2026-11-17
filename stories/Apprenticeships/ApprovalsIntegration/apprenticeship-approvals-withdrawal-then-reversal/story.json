@@ -1,0 +1,112 @@
+{
+  "name": "Withdrawal Then Reversal Sent to Approvals",
+  "description": "FLP-2141 (AC1). SLD POSTs a draft apprenticeship for provider 10005077, which must be in Learning's local PaymentsOptedInProviders, so Learning stores the episode as FundingPlatform DAS (1). Commitments approves it, SLD PUTs a withdrawal (2027-01-31), then PUTs again with the withdrawal date removed. Learning publishes LearningWithdrawnEvent and LearningWithdrawalRevertedEvent for Approvals. This is the paid counterpart of NotPaidByDas/not-paid-withdrawal-then-reversal, and shows EventHub sees both events, so that story's zero counts mean something. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running) with the LearningWithdrawalRevertedEvent and EndDateChangedEvent handlers added 2026-11-17.",
+  "wipeOnRun": true,
+  "tags": [
+    "Approvals Integration",
+    "FLP-2141"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Withdraws the Learner (2027-01-31)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-withdrawal.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Capture the Learning Withdrawal Date",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "05-episode-withdrawal-date.sql",
+      "extract": {
+        "withdrawalDateAfterWithdrawal": "WithdrawalDate"
+      }
+    },
+    {
+      "name": "SLD Reverses the Withdrawal (withdrawalDate back to null)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "06-put-withdrawal-reversed.json",
+      "extract": {}
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Learning stores the episode as paid by DAS (FundingPlatform DAS = 1)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "funding-platform.sql",
+      "expected": [
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Learning took the withdrawal",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "withdrawalDateAfterWithdrawal",
+          "value": "2027-01-31"
+        }
+      ]
+    },
+    {
+      "name": "Learning took the reversal",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "05-episode-withdrawal-date.sql",
+      "expected": [
+        {
+          "field": "WithdrawalDate",
+          "value": "none"
+        }
+      ]
+    },
+    {
+      "name": "Both the withdrawal and its reversal are sent to Approvals",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "eventhub-events.sql",
+      "expected": [
+        {
+          "field": "Withdrawals",
+          "value": "1"
+        },
+        {
+          "field": "WithdrawalReversals",
+          "value": "1"
+        }
+      ],
+      "waitMs": 15000
+    }
+  ]
+}

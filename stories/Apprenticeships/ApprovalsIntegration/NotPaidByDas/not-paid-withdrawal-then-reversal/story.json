@@ -1,0 +1,124 @@
+{
+  "name": "Not Paid by DAS: Withdrawal Then Reversal Not Sent to Approvals",
+  "description": "FLP-2141 (AC4). SLD POSTs a draft apprenticeship for provider 10005080, which must NOT be in Learning's local PaymentsOptedInProviders (nor Earnings' opt-in lists), so Learning stores the episode as FundingPlatform SLD (2) and Earnings holds no record. Commitments approves it, SLD PUTs a withdrawal (2027-01-31), then PUTs again with the withdrawal date removed. Learning takes both, but publishes neither LearningWithdrawnEvent nor LearningWithdrawalRevertedEvent. Paid counterpart: apprenticeship-approvals-withdrawal-then-reversal. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running) with the LearningWithdrawalRevertedEvent and EndDateChangedEvent handlers added 2026-11-17.",
+  "wipeOnRun": true,
+  "tags": [
+    "Approvals Integration",
+    "FLP-2141"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship (provider not opted in to payments)",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Withdraws the Learner (2027-01-31)",
+      "verb": "PUT",
+      "route": "/providers/10005080/learning/{learnerKey}",
+      "payloadFile": "04-put-withdrawal.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Capture the Learning Withdrawal Date",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "05-episode-withdrawal-date.sql",
+      "extract": {
+        "withdrawalDateAfterWithdrawal": "WithdrawalDate"
+      }
+    },
+    {
+      "name": "SLD Reverses the Withdrawal (withdrawalDate back to null)",
+      "verb": "PUT",
+      "route": "/providers/10005080/learning/{learnerKey}",
+      "payloadFile": "06-put-withdrawal-reversed.json",
+      "extract": {},
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Learning stores the episode as not paid by DAS (FundingPlatform SLD = 2)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "funding-platform.sql",
+      "expected": [
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "Learning took the withdrawal",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "withdrawalDateAfterWithdrawal",
+          "value": "2027-01-31"
+        }
+      ]
+    },
+    {
+      "name": "Learning took the reversal",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "05-episode-withdrawal-date.sql",
+      "expected": [
+        {
+          "field": "WithdrawalDate",
+          "value": "none"
+        }
+      ]
+    },
+    {
+      "name": "Earnings holds no record for the learner",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings-learning-count.sql",
+      "expected": [
+        {
+          "field": "Count",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Neither the withdrawal nor its reversal is sent to Approvals",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "eventhub-events.sql",
+      "expected": [
+        {
+          "field": "Withdrawals",
+          "value": "0"
+        },
+        {
+          "field": "WithdrawalReversals",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}

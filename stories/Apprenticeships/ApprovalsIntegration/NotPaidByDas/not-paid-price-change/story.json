@@ -1,0 +1,122 @@
+{
+  "name": "Not Paid by DAS: Price Change Not Sent to Approvals",
+  "description": "FLP-2141 (AC4). SLD POSTs a draft apprenticeship (training 6400, EPA 1600) for provider 10005080, which must NOT be in Learning's local PaymentsOptedInProviders (nor Earnings' opt-in lists), so Learning stores the episode as FundingPlatform SLD (2) and Earnings holds no record. Commitments approves it, then SLD PUTs a changed price (training 7200, EPA 1800) and nothing else changed. The local Approvals stub would answer a price-only change EmployerApprovalRequested (pending) if it were asked. Because the learner isn't paid by DAS, the change doesn't require approval: Learning takes the new price, FurtherApprovalNeeded stays false, Approvals isn't asked, and nothing is withheld or echoed. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running).",
+  "wipeOnRun": true,
+  "tags": [
+    "Approvals Integration",
+    "FLP-2141"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship (provider not opted in to payments)",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner and Learning Keys",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learning-keys.sql",
+      "extract": {
+        "learnerKey": "LearnerKey",
+        "learningKey": "LearningKey"
+      }
+    },
+    {
+      "name": "SLD Changes the Price (would be pending if Approvals were asked)",
+      "verb": "PUT",
+      "route": "/providers/10005080/learning/{learnerKey}",
+      "payloadFile": "04-put-price-change.json",
+      "extract": {},
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Learning stores the episode as not paid by DAS (FundingPlatform SLD = 2)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "07-funding-platform.sql",
+      "expected": [
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "Learning still takes the new price",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "05-episode-prices.sql",
+      "expected": [
+        {
+          "field": "PriceCount",
+          "value": "1"
+        },
+        {
+          "field": "FirstPriceStartDate",
+          "value": "2026-09-01"
+        },
+        {
+          "field": "LatestTrainingPrice",
+          "value": "7200"
+        },
+        {
+          "field": "LatestEndPointAssessmentPrice",
+          "value": "1800"
+        }
+      ]
+    },
+    {
+      "name": "Learning episode does not need further approval",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "06-episode-further-approval-needed.sql",
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "False"
+        }
+      ]
+    },
+    {
+      "name": "Earnings holds no record for the learner",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "08-earnings-learning-count.sql",
+      "expected": [
+        {
+          "field": "Count",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Nothing is withheld and nothing is echoed to Approvals",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "09-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "Withholds",
+          "value": "0"
+        },
+        {
+          "field": "ApprovedLearningUpdates",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}
