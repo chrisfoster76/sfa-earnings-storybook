@@ -1,0 +1,95 @@
+{
+  "name": "Known issue: legacy-route hiring payment reaches Payments only on the next PUT",
+  "description": "KNOWN ISSUE with a workaround, accepted (Chris, 2026-12-02; hiring-payment-caveats.md #1). Not a gap: it works, just later. Extends hp-legacy-approval: Commitments approves an apprenticeship that SLD never POSTed as a draft. 17-year-old (DOB 2009-06-01), start 2026-10-01, non-levy, provider 10005077. Earnings stores the learner off the calculation (SLD) with both hiring payments. Learning creates a legacy episode with an empty LearnerRef, and Earnings' Approve only raises ApprenticeshipPayableEarningsUpdatedEvent (the release to Payments) when LearnerRef is set, so nothing is sent at approval. The workaround is the provider's next SLD PUT, of any kind: it is the first to bring the learner's LearnerRef, so Learning reports a LearnerRef change and the outer API releases on-programme earnings, which sends the grant. Here that PUT withdraws the learner on 2026-11-01, before day 90, so Earnings removes both grants and the release sends Payments an empty grant-only message (FLP-2175 P4): one message, and Payments never saw the grant. Needs: Learning and the outer API on FLP-2175-Hiring-Grant-Earnings-To-Payments, Earnings on FLP-2175-hiring-grant-earnings-to-payments, the outer API's ApprenticeshipUpdateLearner on, and EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment",
+    "Known Issue"
+  ],
+  "steps": [
+    {
+      "name": "Commitments Approves an Apprenticeship That Was Never a Draft",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 7000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Withdraws the Learner on 2026-11-01 (a month in, before day 90)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-withdrawn.json",
+      "extract": {},
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Earnings: off the calculation (SLD), withdrawn 2026-11-01, both grants removed",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "WithdrawalDate",
+          "value": "2026-11-01"
+        },
+        {
+          "field": "Instalments",
+          "value": "0"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "0"
+        },
+        {
+          "field": "Incentives",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "KNOWN ISSUE: nothing sent at approval; the next PUT's release is the only message, here empty because the learner was withdrawn before day 90",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "1"
+        },
+        {
+          "field": "PeriodsInLatestMessage",
+          "value": "0"
+        },
+        {
+          "field": "HiringGrantsInLatestMessage",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}

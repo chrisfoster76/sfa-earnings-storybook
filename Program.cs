@@ -6,6 +6,11 @@ using NServiceBus;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+// Exit codes for command-line runs: 0 passed, 1 story failed, 2 could not run.
+const int ExitPassed = 0;
+const int ExitFailed = 1;
+const int ExitCouldNotRun = 2;
+
 var config = new ConfigurationBuilder()
     .SetBasePath(AppContext.BaseDirectory)
     .AddJsonFile("appsettings.json", optional: false)
@@ -32,16 +37,15 @@ if (args.Length > 0)
     if (command == "wipe")
     {
         PrintHeader();
-        await wiper.WipeAllAsync();
+        var wipeResult = await wiper.WipeAllAsync();
         var contextFile = Path.Combine(Directory.GetCurrentDirectory(), "adhoc", "context.json");
         if (File.Exists(contextFile))
         {
             File.Delete(contextFile);
             Console.WriteLine("  Adhoc context cleared.");
         }
-        if (endpointInstance is not null)
-            await endpointInstance.Stop().ConfigureAwait(false);
-        return;
+        await StopEndpointAsync();
+        return wipeResult.Succeeded ? ExitPassed : ExitCouldNotRun;
     }
 
     if (command == "adhoc")
@@ -49,9 +53,8 @@ if (args.Length > 0)
         if (args.Length < 2)
         {
             Console.WriteLine("Usage: dotnet run -- adhoc <filename>");
-            if (endpointInstance is not null)
-                await endpointInstance.Stop().ConfigureAwait(false);
-            return;
+            await StopEndpointAsync();
+            return ExitCouldNotRun;
         }
 
         var adhocFolder = Path.Combine(Directory.GetCurrentDirectory(), "adhoc");
@@ -61,9 +64,8 @@ if (args.Length > 0)
         if (!File.Exists(adhocFile))
         {
             Console.WriteLine($"Adhoc file not found: {adhocFile}");
-            if (endpointInstance is not null)
-                await endpointInstance.Stop().ConfigureAwait(false);
-            return;
+            await StopEndpointAsync();
+            return ExitCouldNotRun;
         }
 
         var context = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -76,14 +78,13 @@ if (args.Length > 0)
         PrintHeader();
 
         var step = JsonConvert.DeserializeObject<Step>(await File.ReadAllTextAsync(adhocFile))!;
-        await runner.RunAdhocStepAsync(step, adhocFolder, context);
+        var adhocSucceeded = await runner.RunAdhocStepAsync(step, adhocFolder, context);
 
         Directory.CreateDirectory(adhocFolder);
         await File.WriteAllTextAsync(contextFile, JsonConvert.SerializeObject(context, Formatting.Indented));
 
-        if (endpointInstance is not null)
-            await endpointInstance.Stop().ConfigureAwait(false);
-        return;
+        await StopEndpointAsync();
+        return adhocSucceeded ? ExitPassed : ExitFailed;
     }
 
     var storyId = args[0];
@@ -94,9 +95,8 @@ if (args.Length > 0)
     {
         Console.WriteLine($"No story found with id '{storyId}'.");
         Console.WriteLine($"Available ids: {string.Join(", ", allStories.Select(s => s.Id))}");
-        if (endpointInstance is not null)
-            await endpointInstance.Stop().ConfigureAwait(false);
-        return;
+        await StopEndpointAsync();
+        return ExitCouldNotRun;
     }
 
     PrintHeader();
@@ -108,16 +108,14 @@ if (args.Length > 0)
             Console.ForegroundColor = ConsoleColor.Red;
             Console.WriteLine($"Wipe failed — story not run. {wipe.Summary}");
             Console.ResetColor();
-            if (endpointInstance is not null)
-                await endpointInstance.Stop().ConfigureAwait(false);
-            return;
+            await StopEndpointAsync();
+            return ExitCouldNotRun;
         }
     }
-    await runner.RunAsync(entry);
+    var result = await runner.RunAsync(entry);
 
-    if (endpointInstance is not null)
-        await endpointInstance.Stop().ConfigureAwait(false);
-    return;
+    await StopEndpointAsync();
+    return result.AllPassed ? ExitPassed : ExitFailed;
 }
 
 var stories = loader.LoadAll();
@@ -143,8 +141,14 @@ else
     }
 }
 
-if (endpointInstance is not null)
-    await endpointInstance.Stop().ConfigureAwait(false);
+await StopEndpointAsync();
+return ExitPassed;
+
+async Task StopEndpointAsync()
+{
+    if (endpointInstance is not null)
+        await endpointInstance.Stop().ConfigureAwait(false);
+}
 
 void PrintHeader()
 {

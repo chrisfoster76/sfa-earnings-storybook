@@ -1,0 +1,102 @@
+{
+  "name": "Hiring payment: opted-in learner withdrawn a month in",
+  "description": "FLP-2175, extending hp-aged-16. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the learner is on the full calculation (DAS). 16-year-old (DOB 2010-10-01), start 2026-10-01, non-levy: approval earns 24 instalments, 4 incentives and both hiring payments, and sends them to Payments. SLD then withdraws the learner on 2026-11-01, inside the qualifying period and before day 90 (2026-12-29). Earnings removes everything, and the release sends Payments a message with an empty earnings array, which is how Payments is told a DAS learner's earnings have gone. That includes the hiring payment, so this is the control for gap-hp-not-opted-in-withdrawn-grant-not-cleared. Needs: Earnings on FLP-2175-hiring-grant-earnings-to-payments (sends the grant to Payments), the outer API's ApprenticeshipUpdateLearner on, and EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 5000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Withdraws the Learner on 2026-11-01 (a month in, before day 90)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-withdrawn.json",
+      "extract": {},
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Earnings: on the full calculation, withdrawn 2026-11-01, nothing left (qualifying period not met, before day 90)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "WithdrawalDate",
+          "value": "2026-11-01"
+        },
+        {
+          "field": "Instalments",
+          "value": "0"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "0"
+        },
+        {
+          "field": "Incentives",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Payments: two messages, approval then withdrawal; the latest has an empty earnings array (grant gone with everything else)",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "2"
+        },
+        {
+          "field": "PeriodsInLatestMessage",
+          "value": "0"
+        },
+        {
+          "field": "HiringGrantsInLatestMessage",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}

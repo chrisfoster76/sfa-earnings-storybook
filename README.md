@@ -53,6 +53,22 @@ To run a specific story directly from the command line, pass its id as an argume
 dotnet run -- short-course-completion
 ```
 
+### Exit codes
+
+Command-line runs (story id, `wipe`, `adhoc`) set the exit code, so runs can be chained or scripted:
+
+| Code | Meaning |
+|---|---|
+| 0 | Passed: every step succeeded and every assertion passed (or the wipe / adhoc step succeeded) |
+| 1 | Failed: the story ran but a step failed or an assertion didn't pass (or the adhoc step failed) |
+| 2 | Could not run: unknown story id, wipe failed, adhoc file missing or bad usage |
+
+A story with no assertions passes if its steps succeed. The interactive menu always exits with 0.
+
+```bash
+dotnet run -- story-a && dotnet run -- story-b   # stops at the first failure
+```
+
 ### Wipe
 
 Wipe the databases without running a story. Also clears `adhoc/context.json` so stale context doesn't carry over into a new session:

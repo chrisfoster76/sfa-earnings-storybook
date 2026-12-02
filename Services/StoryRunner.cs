@@ -131,7 +131,7 @@ public class StoryRunner
 
     // ── Adhoc entry point ────────────────────────────────────────────────────
 
-    public async Task RunAdhocStepAsync(Step step, string adhocFolder, Dictionary<string, string> context)
+    public async Task<bool> RunAdhocStepAsync(Step step, string adhocFolder, Dictionary<string, string> context)
     {
         _out.WriteLine($"Adhoc: {step.Name}");
         _out.WriteLine(new string('─', 50));
@@ -169,6 +169,8 @@ public class StoryRunner
 
         if (pending.Count > 0)
             await Task.WhenAll(pending);
+
+        return success;
     }
 
     // ── Context step ─────────────────────────────────────────────────────────

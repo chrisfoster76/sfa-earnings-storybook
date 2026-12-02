@@ -1,6 +1,6 @@
 {
   "name": "Legacy approval then PUT: only the hiring payment earned",
-  "description": "FLP-2234 (P1) and FLP-1947, extending hp-legacy-approval. Commitments approves an apprenticeship that SLD never POSTed as a draft (the legacy route). Learner: 17-year-old Alex Turner (DOB 2009-06-01), start 2026-10-01, expected end 2028-09-30, NON-LEVY employer, provider 10005077. Learning publishes ApprovedLearningCreatedEvent and Earnings stores the learner with UsingEarnAndPayCalc = 0, FundingPlatform = SLD and only the hiring payment. SLD's next submission is a PUT which changes the price (training 6400 -> 7200, EPA 1600 -> 1800), so the outer API calls Earnings' on-programme update. Expect the new price (9000) to be stored with no instalments, totals or 16-18 incentives, and the hiring payment unchanged: £1,000 on day 90 (2026-12-29, 2627 period 5) and £1,000 on day 365 (2027-09-30, 2728 period 2), not duplicated. SLD platform, so Approvals isn't asked about the price. Needs the outer API's ApprenticeshipUpdateLearner setting on. Without the UsingEarnAndPayCalc check in UpdateOnProgrammeCommandHandler, 24 instalments, 4 additional payments, 7200 on-programme and 1800 completion are calculated.",
+  "description": "FLP-2234 (P1) and FLP-1947, extending hp-legacy-approval. Commitments approves an apprenticeship that SLD never POSTed as a draft (the legacy route). Learner: 17-year-old Alex Turner (DOB 2009-06-01), start 2026-10-01, expected end 2028-09-30, NON-LEVY employer, provider 10005077. Learning publishes ApprovedLearningCreatedEvent and Earnings stores the learner with UsingEarnAndPayCalc = 0, FundingPlatform = SLD and only the hiring payment. SLD's next submission is a PUT which changes the price (training 6400 -> 7200, EPA 1600 -> 1800), so the outer API calls Earnings' on-programme update. Expect the new price (9000) to be stored with no instalments, totals or 16-18 incentives, and the hiring payment unchanged: £1,000 on day 90 (2026-12-29, 2627 period 5) and £1,000 on day 365 (2027-09-30, 2728 period 2), not duplicated. SLD platform, so Approvals isn't asked about the price. Needs the outer API's ApprenticeshipUpdateLearner setting on. Without the UsingEarnAndPayCalc check in UpdateOnProgrammeCommandHandler, 24 instalments, 4 additional payments, 7200 on-programme and 1800 completion are calculated. FLP-2175: approval sends nothing to Payments (the legacy episode has no LearnerRef), but this PUT is the first to bring the learner's LearnerRef, so Learning reports a LearnerRef change and the outer API releases on-programme earnings even though the price change leaves the earnings unchanged: Payments gets one message, with both grants. Needs Learning and the outer API on FLP-2175-Hiring-Grant-Earnings-To-Payments, Earnings on FLP-2175-hiring-grant-earnings-to-payments, and EventHub running with --env local.",
   "wipeOnRun": true,
   "steps": [
     {
@@ -150,6 +150,27 @@
         },
         {
           "field": "AdditionalPayments",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "Payments: the PUT releases the hiring grant (one message, both grants), because it brings the learner's first LearnerRef",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "1"
+        },
+        {
+          "field": "PeriodsInLatestMessage",
+          "value": "2"
+        },
+        {
+          "field": "HiringGrantsInLatestMessage",
           "value": "2"
         }
       ]
