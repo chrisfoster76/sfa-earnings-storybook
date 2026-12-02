@@ -1,0 +1,103 @@
+{
+  "name": "Hiring payment: legacy approval",
+  "description": "FLP-1947 AC1 on the legacy route (FLP-2234). Commitments approves an apprenticeship that SLD never POSTed as a draft. Learner: 17-year-old Sam Turner (DOB 2009-06-01), start 2026-10-01, expected end 2028-09-30, NON-LEVY employer, provider 10005077. Learning publishes ApprovedLearningCreatedEvent and Earnings stores the learner off the full calculation (UsingEarnAndPayCalc = 0, FundingPlatform = SLD). Opted-in provider or not, a legacy learner earns only the hiring payment: £1,000 on day 90 (2026-12-29, 2627 period 5) and £1,000 on day 365 (2027-09-30, 2728 period 2).",
+  "wipeOnRun": true,
+  "steps": [
+    {
+      "name": "Commitments Approves an Apprenticeship That Was Never a Draft",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "01-apprenticeship-created-event.json",
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Learning has one approved episode on the SLD platform",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-episode.sql",
+      "waitMs": 10000,
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "Approved",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "Earnings stores the learner off the full calculation (SLD), approved, no on-programme earnings",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "Instalments",
+          "value": "0"
+        },
+        {
+          "field": "OnProgramTotal",
+          "value": "0"
+        },
+        {
+          "field": "CompletionPayment",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Both hiring payments (2627 period 5 and 2728 period 2, £1,000 each) and nothing else",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "additional-payments.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "Day90",
+          "value": "1"
+        },
+        {
+          "field": "Day365",
+          "value": "1"
+        },
+        {
+          "field": "Incentives",
+          "value": "0"
+        },
+        {
+          "field": "AdditionalPayments",
+          "value": "2"
+        }
+      ]
+    }
+  ]
+}

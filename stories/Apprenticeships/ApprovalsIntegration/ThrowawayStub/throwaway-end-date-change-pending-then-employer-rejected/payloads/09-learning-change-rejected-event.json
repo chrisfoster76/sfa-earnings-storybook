@@ -1,0 +1,14 @@
+{
+  "LearningKey": "{learningKey}",
+  "ApprenticeshipId": 200127,
+  "Reason": "Employer rejected the change",
+  "Changes": [
+    {
+      "ChangeType": "PlannedEndDate",
+      "Data": {
+        "Old": "2027-07-31",
+        "New": "2027-05-31"
+      }
+    }
+  ]
+}

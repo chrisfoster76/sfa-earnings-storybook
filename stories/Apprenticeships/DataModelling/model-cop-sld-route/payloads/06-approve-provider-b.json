@@ -1,0 +1,33 @@
+{
+  "ApprenticeshipId": 200604,
+  "ApprenticeshipHashedId": "",
+  "Uln": "44444602",
+  "ProviderId": 10005078,
+  "LearningType": "Apprenticeship",
+  "DeliveryModel": "Regular",
+  "ApprenticeshipEmployerTypeOnApproval": "Levy",
+  "DateOfBirth": "2001-01-01T00:00:00Z",
+  "FirstName": "Alex",
+  "LastName": "Jones",
+  "IsOnFlexiPaymentPilot": true,
+  "ActualStartDate": "2027-02-01T00:00:00Z",
+  "StartDate": "2027-02-01T00:00:00Z",
+  "EndDate": "2028-07-31T00:00:00Z",
+  "TrainingCode": "21",
+  "TrainingCourseVersion": "1.0",
+  "TrainingCourseOption": "option1",
+  "TrainingType": "Standard",
+  "LegalEntityName": "Test Org",
+  "AccountLegalEntityId": 1,
+  "AccountId": 1,
+  "PriceEpisodes": [
+    {
+      "Cost": 6000,
+      "EndPointAssessmentPrice": 1200,
+      "TrainingPrice": 4800,
+      "FromDate": "2027-02-01T00:00:00Z",
+      "ToDate": "2028-07-31T00:00:00Z"
+    }
+  ],
+  "ContinuationOfId": 200603
+}

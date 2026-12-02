@@ -1,0 +1,39 @@
+{
+  "name": "Stored off the full calc: provider not opted in, ineligible learner",
+  "description": "FLP-2183. SLD POSTs a draft 2-year apprenticeship for a 30-year-old learner (Morgan Ellis, DOB 1996-03-15, start 2026-10-01, expected end 2028-09-30) for provider 10005080, which must NOT be in the local EarningsOptedInProviders, and a LEVY employer approves it. The learner would not qualify for the hiring payment (too old, levy employer), but FLP-2183 stores every learner: before it nothing was stored for a provider that isn't opted in. Expect an approved episode with UsingEarnAndPayCalc = 0, FundingPlatform = SLD, a blank earnings profile (no instalments, no additional payments).",
+  "wipeOnRun": true,
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Stored off the full calculation (SLD), approved, blank profile",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        { "field": "Episodes", "value": "1" },
+        { "field": "UsingEarnAndPayCalc", "value": "0" },
+        { "field": "FundingPlatform", "value": "2" },
+        { "field": "IsApproved", "value": "1" },
+        { "field": "Instalments", "value": "0" },
+        { "field": "AdditionalPayments", "value": "0" }
+      ]
+    }
+  ]
+}

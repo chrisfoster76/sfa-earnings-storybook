@@ -1,0 +1,90 @@
+{
+  "name": "Hiring payment: opted-in provider",
+  "description": "FLP-1947 AC1. SLD POSTs a draft 2-year apprenticeship for a 17-year-old learner (Riley Hayes, DOB 2009-06-01, start 2026-10-01, expected end 2028-09-30) for opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), and a NON-LEVY employer approves it. The learner is on the full calculation, so expect 24 on-programme instalments, the 4 16-18 incentive rows, and the hiring payment: £1,000 on day 90 (2026-12-29, 2627 period 5) and £1,000 on day 365 (2027-09-30, 2728 period 2).",
+  "wipeOnRun": true,
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Both hiring payments (2627 period 5 and 2728 period 2, £1,000 each) and the 4 incentives",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "additional-payments.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "Day90",
+          "value": "1"
+        },
+        {
+          "field": "Day365",
+          "value": "1"
+        },
+        {
+          "field": "Incentives",
+          "value": "4"
+        },
+        {
+          "field": "AdditionalPayments",
+          "value": "6"
+        }
+      ]
+    },
+    {
+      "name": "On the full calculation (DAS) and approved",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "Instalments",
+          "value": "24"
+        },
+        {
+          "field": "OnProgramTotal",
+          "value": "6400"
+        },
+        {
+          "field": "CompletionPayment",
+          "value": "1600"
+        }
+      ]
+    }
+  ]
+}

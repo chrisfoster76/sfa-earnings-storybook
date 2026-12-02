@@ -1,0 +1,94 @@
+{
+  "name": "Hiring payment: aged 16 on the start date",
+  "description": "FLP-1947. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the normal earnings show that the calculation ran. Lower age limit, included side. DOB 2010-10-01, start 2026-10-01, non-levy: turns 16 on the start date. Expect both hiring payments, 24 instalments and 4 incentives.",
+  "wipeOnRun": true,
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "On the full calculation (DAS) and approved",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "EmployerType",
+          "value": "0"
+        },
+        {
+          "field": "Instalments",
+          "value": "24"
+        },
+        {
+          "field": "OnProgramTotal",
+          "value": "6400"
+        },
+        {
+          "field": "CompletionPayment",
+          "value": "1600"
+        }
+      ]
+    },
+    {
+      "name": "Hiring payments: 2; incentives: 4",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "additional-payments.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "Day90",
+          "value": "1"
+        },
+        {
+          "field": "Day365",
+          "value": "1"
+        },
+        {
+          "field": "Incentives",
+          "value": "4"
+        },
+        {
+          "field": "AdditionalPayments",
+          "value": "6"
+        }
+      ]
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 -- EnglishAndMaths children
 DELETE FROM [Domain].[EnglishAndMathsInstalment];
 DELETE FROM [Domain].[EnglishAndMathsPeriodInLearning];
+DELETE FROM [Domain].[EnglishAndMathsAdditionalPayment];
 
 -- ApprenticeshipEarningsProfile children
 DELETE FROM [Domain].[EnglishAndMaths];

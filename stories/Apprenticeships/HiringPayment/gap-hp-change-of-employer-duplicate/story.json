@@ -1,0 +1,183 @@
+{
+  "name": "Gap: hiring payment for a change of employer short-circuited to the legacy route",
+  "description": "KNOWN GAP, exploratory (FLP-1947, 'Known gap' and 'Open: HP ships before CoP' in projects/earnings/tickets/upcoming/FLP-1947.md). This story asserts TODAY's behaviour, which is wrong. Same provider (10005077), same course, new employer. A 17-year-old learner (Jamie Cole, DOB 2009-06-01) is drafted by SLD and approved by non-levy employer 1 (agreement 123, from 2026-10-01), earning the day-90 hiring payment (2026-12-29). SLD then PUTs two onProgramme items: agreement 123 withdrawn 2027-01-15, and agreement 456 from 2027-01-16. The outer API sends only the first agreement's items to Learning (GetFirstApprenticeshipOnProgrammes), so employer 2's agreement never becomes a draft; it reaches Approvals as a LearnerDataEvent and comes back as a legacy ApprenticeshipCreatedEvent. No ContinuationOfId: the employer and provider can do the whole change by hand, outside Approvals' change of party journey, so it can't be relied on and isn't part of any fix. The provider and employer haven't chosen the legacy route; our service pushed them onto it. Learning's AddLearning finds no draft and creates a second learning. 'Not a new apprenticeship learner' makes no difference: that check is only made on the draft (POST) route, and Earnings' legacy handler generates the grant for everyone, so employer 2 gets a fresh pair (2027-04-15 and 2028-01-15). Then it gets worse: the learner leaves employer 2 on 2027-03-31, before employer 2's day 90, but the PUT is silently ignored because Learning now has two candidates for learner + provider + course, so employer 2 keeps both instalments. Today: £3,000. Desired: £1,000 (only employer 1's day 90; the learner never reached a second threshold on either reading of rule 141). Needs the outer API's ApprenticeshipUpdateLearner setting on, so employer 1's withdrawal reaches Earnings.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment",
+    "Known Gap"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship (Employer 1, Agreement 123)",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-employer-1.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer 1 Approves the Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-approve-employer-1.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD PUTs Two onProgramme Items: 123 Withdrawn 2027-01-15, 456 From 2027-01-16",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-change-of-employer.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer 2 Approves the Continuation by the Legacy Route (done by hand, no ContinuationOfId)",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "05-approve-employer-2.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "SLD PUTs the Learner Leaving Employer 2 on 2027-03-31 (before Employer 2's day 90)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "06-put-employer-2-withdrawn.json",
+      "extract": {},
+      "ignoreFailureStatus": true,
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Precondition: two learnings in Learning, employer 1 withdrawn 2027-01-15, employer 2 approved",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-shape.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "2"
+        },
+        {
+          "field": "Employer1WithdrawalDate",
+          "value": "2027-01-15"
+        },
+        {
+          "field": "Employer2IsApproved",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "TODAY: employer 2's withdrawal was silently ignored in Learning (desired 2027-03-31)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-employer-2-withdrawal.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Employer2WithdrawalDate",
+          "value": "none"
+        }
+      ]
+    },
+    {
+      "name": "Employer 1: withdrawal reached Earnings, day-90 hiring payment kept (2627 period 5), day-365 gone",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "employer-1-grants.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "WithdrawalDate",
+          "value": "2027-01-15"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "1"
+        },
+        {
+          "field": "Day90",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Employer 2: stored off the full calculation (SLD), approved, and TODAY not withdrawn (desired 2027-03-31)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "employer-2-episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "WithdrawalDate",
+          "value": "none"
+        }
+      ]
+    },
+    {
+      "name": "GAP (today): employer 2 gets a fresh pair, 2027-04-15 and 2028-01-15, despite leaving on 2027-03-31 (desired 0)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "employer-2-grants.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "Day90",
+          "value": "1"
+        },
+        {
+          "field": "Day365",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "GAP (today): £3,000 of hiring payment for one apprenticeship (desired £1,000)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "hiring-grant-total.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "EarningsLearnings",
+          "value": "2"
+        },
+        {
+          "field": "HiringGrantTotal",
+          "value": "3000"
+        }
+      ]
+    }
+  ]
+}

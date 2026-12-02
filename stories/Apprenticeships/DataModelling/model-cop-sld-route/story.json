@@ -1,0 +1,168 @@
+{
+  "name": "Data Model \u2014 Change of Provider, Both Providers via SLD Drafts",
+  "description": "The future shape once the legacy route is gone: both providers submit through SLD. Provider A is drafted, approved and withdrawn; Provider B (ULN not in B's GET) POSTs a draft for the same course, the employer approves it (ContinuationOfId = A's id), then B PUTs. There's no Change of Provider toggle for apprenticeships (ShortCourseChangeOfProvider is short courses only), so nothing to flip. Asserts what happens today: CreateDraftApprenticeshipLearningCommandHandler looks for an existing learning by learner + UKPRN + course, finds none for B and creates a second learning; Earnings' CreateUnapprovedApprenticeshipLearning has an 'existing learning, new episode' branch ready for this, but is never reached, because B arrives with a new LearningKey. Since FLP-1947 (H5) B isn't dropped: as a learner who isn't new, it's stored as a second learning, off the calculation (SLD), approved, with no on-programme earnings, and no hiring payment (an adult with a levy employer). See projects/earnings/FUTURE-POTENTIAL-PROBLEMS.md.",
+  "wipeOnRun": true,
+  "tags": [
+    "Data Modelling",
+    "Future Problems"
+  ],
+  "steps": [
+    {
+      "name": "SLD (Provider A) Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-provider-a.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves Provider A's Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-approve-provider-a.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD (Provider A) Withdraws the Learner on 2027-01-31",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-provider-a-withdrawn.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "SLD (Provider B) Creates a Draft for the Same Learner and Course",
+      "verb": "POST",
+      "route": "/providers/10005078/learners",
+      "payloadFile": "05-post-provider-b.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves Provider B's Apprenticeship (ContinuationOfId = A)",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "06-approve-provider-b.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "SLD (Provider B) PUTs the Learner, Expected End Date Moved to 2028-09-30",
+      "verb": "PUT",
+      "route": "/providers/10005078/learning/{learnerKey}",
+      "payloadFile": "07-put-provider-b.json",
+      "extract": {},
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "TODAY: two learnings for one learner and course, one episode each (desired 1 / 2 / 2)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "08-learning-shape.sql",
+      "expected": [
+        {
+          "field": "LearningCount",
+          "value": "2"
+        },
+        {
+          "field": "EpisodeCount",
+          "value": "2"
+        },
+        {
+          "field": "MaxEpisodesOnOneLearning",
+          "value": "1"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "Provider B's episode is approved, on the SLD platform, and took B's PUT",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "09-provider-b-episode.sql",
+      "expected": [
+        {
+          "field": "Ukprn",
+          "value": "10005078"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "PriceEndDate",
+          "value": "2028-09-30"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "TODAY: Earnings also has two learnings for one learner and course, one episode each (desired 1 / 2 / 2)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "10-earnings-shape.sql",
+      "expected": [
+        {
+          "field": "EarningsLearningCount",
+          "value": "2"
+        },
+        {
+          "field": "EpisodeCount",
+          "value": "2"
+        },
+        {
+          "field": "MaxEpisodesOnOneLearning",
+          "value": "1"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "Provider B's Earnings episode: off the calculation (SLD), approved, no instalments or additional payments (adult, levy)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "11-provider-b-earnings-episode.sql",
+      "expected": [
+        {
+          "field": "Ukprn",
+          "value": "10005078"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "Instalments",
+          "value": "0"
+        },
+        {
+          "field": "AdditionalPayments",
+          "value": "0"
+        }
+      ],
+      "waitMs": 15000
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "name": "Hiring payment: price change on an opted-in learner",
+  "description": "FLP-1947. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the normal earnings show that the calculation ran. As hp-opted-in, then SLD PUTs a price change (training 6400 -> 7200, EPA 1600 -> 1800). The local Approvals stub answers EmployerApprovalRequested, so the episode needs further approval, but Earnings still takes the new price and recalculates. Expect 24 instalments, on-programme 7200 and completion 1800, and the hiring payments unchanged and not duplicated. Holding the hiring payment while pending is FLP-2190. Needs das-commitments-stubs and the outer API's ApprenticeshipUpdateLearner setting on.",
+  "wipeOnRun": true,
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 7000
+    },
+    {
+      "name": "Capture the Hiring Payments Before the Price Change",
+      "type": "Sql",
+      "connectionName": "Earnings",
+      "queryFile": "additional-payments.sql",
+      "extract": {
+        "hiringGrantsBeforePut": "HiringGrants"
+      }
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Changes the Price (the local Approvals stub answers EmployerApprovalRequested)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-price-change.json",
+      "extract": {},
+      "captureStatusAs": "putStatusCode",
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "The hiring payments existed before the PUT, and the PUT succeeds",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "hiringGrantsBeforePut",
+          "value": "2"
+        },
+        {
+          "field": "putStatusCode",
+          "value": "202"
+        }
+      ]
+    },
+    {
+      "name": "On the full calculation (DAS) and approved, recalculated at the new price",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "EmployerType",
+          "value": "0"
+        },
+        {
+          "field": "Instalments",
+          "value": "24"
+        },
+        {
+          "field": "OnProgramTotal",
+          "value": "7200"
+        },
+        {
+          "field": "CompletionPayment",
+          "value": "1800"
+        },
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "1"
+        },
+        {
+          "field": "PriceCount",
+          "value": "1"
+        },
+        {
+          "field": "AgreedPrice",
+          "value": "9000"
+        }
+      ]
+    },
+    {
+      "name": "Hiring payments: 2; incentives: 4",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "additional-payments.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "Day90",
+          "value": "1"
+        },
+        {
+          "field": "Day365",
+          "value": "1"
+        },
+        {
+          "field": "Incentives",
+          "value": "4"
+        },
+        {
+          "field": "AdditionalPayments",
+          "value": "6"
+        }
+      ]
+    }
+  ]
+}

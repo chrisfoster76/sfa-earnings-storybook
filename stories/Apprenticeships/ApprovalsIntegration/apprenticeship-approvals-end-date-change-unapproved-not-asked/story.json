@@ -1,0 +1,78 @@
+{
+  "name": "End Date Change on an Unapproved Apprenticeship Not Sent to Approvals",
+  "description": "FLP-2095. SLD POSTs a draft apprenticeship (2026-09-01 to 2027-07-31, single price) and the employer has not approved it. SLD then PUTs the same learner with the expected end date moved to 2027-05-31 and nothing else changed. Only an approved episode's end date needs approval, so Learning takes the new end date without flagging it, and the outer API does not ask Approvals: nothing is echoed to Approvals, nothing is withheld, and no payments event is sent (Earnings has nothing to pay before approval). Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running); the PUT step waits before the assertions so that any event that was sent has arrived.",
+  "wipeOnRun": true,
+  "tags": [
+    "Approvals Integration",
+    "FLP-2095"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "02-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Moves the Expected End Date to 2027-05-31 (Still Unapproved)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "03-put-end-date-change.json",
+      "extract": {},
+      "delayMs": 10000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Learning takes the new planned end date on the unapproved episode without flagging it",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "04-episode-end-date-and-flags.sql",
+      "expected": [
+        {
+          "field": "PlannedEndDate",
+          "value": "2027-05-31"
+        },
+        {
+          "field": "IsApproved",
+          "value": "0"
+        },
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Nothing is echoed to Approvals, withheld or sent to Payments",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "05-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "ApprovedLearningUpdates",
+          "value": "0"
+        },
+        {
+          "field": "Withholds",
+          "value": "0"
+        },
+        {
+          "field": "Payments",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}

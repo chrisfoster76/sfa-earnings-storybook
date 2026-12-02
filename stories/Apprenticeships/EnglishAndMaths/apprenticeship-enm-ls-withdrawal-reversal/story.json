@@ -1,0 +1,138 @@
+{
+  "name": "E&M Learning Support Restored When Apprenticeship Withdrawal Reversed",
+  "description": "FLP-2153 tech review. SLD POSTs a draft apprenticeship (2026-09-01 to 2027-07-31) with a Maths aim (2026-09-01 to 2027-07-15) that has learning support for its whole duration: 10 instalments and 10 learning support payments (Sep-Jun). Commitments approves it. SLD withdraws the apprenticeship on 2027-01-15, so the Maths aim is treated as withdrawn on the same date: 4 instalments and 4 learning support payments (Sep-Dec). SLD then removes the withdrawal. The E&M aim is identical in every payload, so the outer API sends no E&M update, only on-programme. Both the instalments and the learning support should go back to 10. On the FLP-2153 branch the learning support stays at 4, because ApplyWithdrawalToEnglishAndMaths rebuilds it from the stored (already trimmed) payments rather than from the ILR. Needs the FLP-2153 branches of das-funding-apprenticeship-earnings and das-apim-endpoints running locally.",
+  "wipeOnRun": true,
+  "tags": [
+    "English & Maths",
+    "Withdrawal",
+    "FLP-2153"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship with Maths and Learning Support",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "Capture Maths Earnings Before Withdrawal",
+      "type": "Sql",
+      "connectionName": "Earnings",
+      "queryFile": "enm-counts.sql",
+      "extract": {
+        "instalmentsBeforeWithdrawal": "Instalments",
+        "learningSupportBeforeWithdrawal": "LearningSupport"
+      }
+    },
+    {
+      "name": "SLD Withdraws the Apprenticeship (2027-01-15), Maths Unchanged",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-withdrawal.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Capture Maths Earnings After Withdrawal",
+      "type": "Sql",
+      "connectionName": "Earnings",
+      "queryFile": "enm-counts.sql",
+      "extract": {
+        "instalmentsAfterWithdrawal": "Instalments",
+        "learningSupportAfterWithdrawal": "LearningSupport"
+      }
+    },
+    {
+      "name": "SLD Reverses the Withdrawal, Maths Unchanged",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "06-put-withdrawal-reversed.json",
+      "extract": {},
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Before withdrawal: 10 Maths instalments and 10 learning support payments",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "instalmentsBeforeWithdrawal",
+          "value": "10"
+        },
+        {
+          "field": "learningSupportBeforeWithdrawal",
+          "value": "10"
+        }
+      ]
+    },
+    {
+      "name": "After withdrawal: Maths cut back to 4 instalments and 4 learning support payments",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "instalmentsAfterWithdrawal",
+          "value": "4"
+        },
+        {
+          "field": "learningSupportAfterWithdrawal",
+          "value": "4"
+        }
+      ]
+    },
+    {
+      "name": "Earnings took the reversal",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode-withdrawal-date.sql",
+      "expected": [
+        {
+          "field": "WithdrawalDate",
+          "value": "none"
+        }
+      ]
+    },
+    {
+      "name": "After reversal: Maths instalments restored to 10",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "enm-counts.sql",
+      "expected": [
+        {
+          "field": "Instalments",
+          "value": "10"
+        }
+      ]
+    },
+    {
+      "name": "After reversal: Maths learning support restored to 10",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "enm-counts.sql",
+      "expected": [
+        {
+          "field": "LearningSupport",
+          "value": "10"
+        }
+      ]
+    }
+  ]
+}

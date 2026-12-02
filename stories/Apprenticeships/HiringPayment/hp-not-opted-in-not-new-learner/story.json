@@ -1,0 +1,185 @@
+{
+  "name": "Hiring payment: provider not opted in, not a new learner",
+  "description": "FLP-1947 (H5). A 17-year-old learner (Casey Ward, DOB 2009-06-01) has an approved apprenticeship at provider 10005078 (starts 2026-08-01, withdrawn 2026-09-25), then starts a second with a different NON-LEVY employer at provider 10005080 (2026-10-01 to 2028-09-30). The earlier approved apprenticeship means the learner isn't a new apprenticeship learner, so the second draft is stored without earnings (UsingEarnAndPayCalc = 0, FundingPlatform = SLD) and earns only the hiring payment on approval: £1,000 on day 90 (2026-12-29, 2627 period 5) and £1,000 on day 365 (2027-09-30, 2728 period 2). Story 12b. 10005080 must NOT be in the local EarningsOptedInProviders, so the learner is off the calculation for both reasons, and neither should block the hiring payment.",
+  "wipeOnRun": true,
+  "steps": [
+    {
+      "name": "SLD Creates a Draft of the First Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005078/learners",
+      "payloadFile": "01-post-first-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the First Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-approve-first-apprenticeship.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Withdraws the Learner from the First Apprenticeship on 2026-09-25",
+      "verb": "PUT",
+      "route": "/providers/10005078/learning/{learnerKey}",
+      "payloadFile": "04-put-first-withdrawn.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "SLD (Second Provider) Creates a Draft of the Second Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "05-post-second-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Second Non-Levy Employer Approves the Second Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "06-approve-second-apprenticeship.json",
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Precondition: first apprenticeship approved, withdrawn and not removed (Learning)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "first-learning-episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "IsRemoved",
+          "value": "0"
+        },
+        {
+          "field": "WithdrawalDate",
+          "value": "2026-09-25"
+        }
+      ]
+    },
+    {
+      "name": "Second apprenticeship is its own learning, approved and SLD (Learning)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "second-learning-episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "2"
+        },
+        {
+          "field": "Ukprn",
+          "value": "10005080"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "Second apprenticeship: both hiring payments (2627 period 5 and 2728 period 2, £1,000 each) and nothing else",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "additional-payments.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "Day90",
+          "value": "1"
+        },
+        {
+          "field": "Day365",
+          "value": "1"
+        },
+        {
+          "field": "Incentives",
+          "value": "0"
+        },
+        {
+          "field": "AdditionalPayments",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "Second apprenticeship: off the full calculation (SLD), approved, no on-programme earnings",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "Instalments",
+          "value": "0"
+        },
+        {
+          "field": "OnProgramTotal",
+          "value": "0"
+        },
+        {
+          "field": "CompletionPayment",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "First apprenticeship: no hiring payment (starts before October)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "first-grants.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "name": "Legacy approval then PUT: only the hiring payment earned",
+  "description": "FLP-2234 (P1) and FLP-1947, extending hp-legacy-approval. Commitments approves an apprenticeship that SLD never POSTed as a draft (the legacy route). Learner: 17-year-old Alex Turner (DOB 2009-06-01), start 2026-10-01, expected end 2028-09-30, NON-LEVY employer, provider 10005077. Learning publishes ApprovedLearningCreatedEvent and Earnings stores the learner with UsingEarnAndPayCalc = 0, FundingPlatform = SLD and only the hiring payment. SLD's next submission is a PUT which changes the price (training 6400 -> 7200, EPA 1600 -> 1800), so the outer API calls Earnings' on-programme update. Expect the new price (9000) to be stored with no instalments, totals or 16-18 incentives, and the hiring payment unchanged: £1,000 on day 90 (2026-12-29, 2627 period 5) and £1,000 on day 365 (2027-09-30, 2728 period 2), not duplicated. SLD platform, so Approvals isn't asked about the price. Needs the outer API's ApprenticeshipUpdateLearner setting on. Without the UsingEarnAndPayCalc check in UpdateOnProgrammeCommandHandler, 24 instalments, 4 additional payments, 7200 on-programme and 1800 completion are calculated.",
+  "wipeOnRun": true,
+  "steps": [
+    {
+      "name": "Commitments Approves an Apprenticeship That Was Never a Draft",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "01-apprenticeship-created-event.json",
+      "delayMs": 7000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "02-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Changes the Price (PUT, as the learner is now in GET)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "03-put-price-change.json",
+      "extract": {},
+      "captureStatusAs": "putStatusCode",
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "The PUT succeeds",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "putStatusCode",
+          "value": "202"
+        }
+      ]
+    },
+    {
+      "name": "Learning has one approved episode on the SLD platform",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-episode.sql",
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "Approved",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "Learning takes the new price (so the outer API called Earnings' on-programme update)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "episode-prices.sql",
+      "expected": [
+        {
+          "field": "PriceCount",
+          "value": "1"
+        },
+        {
+          "field": "LatestTrainingPrice",
+          "value": "7200"
+        },
+        {
+          "field": "LatestEndPointAssessmentPrice",
+          "value": "1800"
+        }
+      ]
+    },
+    {
+      "name": "Earnings stores the new price with no on-programme earnings",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings-episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "PriceCount",
+          "value": "1"
+        },
+        {
+          "field": "AgreedPrice",
+          "value": "9000"
+        },
+        {
+          "field": "Instalments",
+          "value": "0"
+        },
+        {
+          "field": "OnProgramTotal",
+          "value": "0"
+        },
+        {
+          "field": "CompletionPayment",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Both hiring payments, once each, and nothing else",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "additional-payments.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "Day90",
+          "value": "1"
+        },
+        {
+          "field": "Day365",
+          "value": "1"
+        },
+        {
+          "field": "Incentives",
+          "value": "0"
+        },
+        {
+          "field": "AdditionalPayments",
+          "value": "2"
+        }
+      ]
+    }
+  ]
+}

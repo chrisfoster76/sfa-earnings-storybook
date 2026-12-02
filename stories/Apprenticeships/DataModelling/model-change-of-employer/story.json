@@ -1,0 +1,165 @@
+{
+  "name": "Data Model \u2014 Change of Employer, Same Provider",
+  "description": "Same provider, same course, new employer. Provider A's apprenticeship is drafted and approved (employer 1, agreement 123). SLD then PUTs two onProgramme items: agreement 123 withdrawn 2027-01-31, and agreement 456 from 2027-02-01. Learning only receives the first agreement's items (GetFirstApprenticeshipOnProgrammes); the outer API publishes a LearnerDataEvent for agreement 456, so it does reach Approvals. Employer 2 approves (ContinuationOfId = the first id); AddLearning finds no draft and creates a SECOND learning under the same learner + UKPRN + course. The next PUT corrects agreement 123's withdrawal date to 2027-01-15. UpdateLearnerCommandHandler now finds two candidates for (LearnerKey, UKPRN, TrainingCode) and silently ignores the PUT, and keeps ignoring every future PUT for this learner/provider/course. Since FLP-2234 and FLP-1947 (H4), employer 2 reaches Earnings by the legacy route as a second learning: off the calculation (SLD), approved, with no on-programme earnings, and no hiring payment (an adult with a levy employer; for the hiring payment version see HiringPayment/gap-hp-change-of-employer-duplicate). Asserts what happens today; the correction should land. Needs EventHub running. See projects/earnings/FUTURE-POTENTIAL-PROBLEMS.md.",
+  "wipeOnRun": true,
+  "tags": [
+    "Data Modelling",
+    "Future Problems"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship (Employer 1, Agreement 123)",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-employer-1.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer 1 Approves the Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-approve-employer-1.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD PUTs Two onProgramme Items: 123 Withdrawn 2027-01-31, 456 From 2027-02-01",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-change-of-employer.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer 2 Approves the Continuation (ContinuationOfId = Employer 1's)",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "05-approve-employer-2.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "SLD Corrects Agreement 123's Withdrawal Date to 2027-01-15",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "06-put-correct-withdrawal.json",
+      "extract": {},
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "The second employer's agreement (456) was sent to Approvals as a LearnerDataEvent",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "07-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "LearnerDataEventsForAgreement456",
+          "value": "1"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "TODAY: two learnings under one learner + provider + course, one episode each (desired 1 / 2 / 2)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "08-learning-shape.sql",
+      "expected": [
+        {
+          "field": "LearningCount",
+          "value": "2"
+        },
+        {
+          "field": "EpisodeCount",
+          "value": "2"
+        },
+        {
+          "field": "MaxEpisodesOnOneLearning",
+          "value": "1"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "TODAY: the correction PUT was silently ignored, withdrawal date still 2027-01-31 (desired 2027-01-15)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "09-employer-1-episode.sql",
+      "expected": [
+        {
+          "field": "Ukprn",
+          "value": "10005077"
+        },
+        {
+          "field": "WithdrawalDate",
+          "value": "2027-01-31"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "TODAY: Earnings also has two learnings for one learner and course, one episode each (desired 1 / 2 / 2)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "10-earnings-shape.sql",
+      "expected": [
+        {
+          "field": "EarningsLearningCount",
+          "value": "2"
+        },
+        {
+          "field": "EpisodeCount",
+          "value": "2"
+        },
+        {
+          "field": "MaxEpisodesOnOneLearning",
+          "value": "1"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "Employer 2's Earnings episode: off the calculation (SLD), approved, no instalments or additional payments (adult, levy)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "11-employer-2-earnings-episode.sql",
+      "expected": [
+        {
+          "field": "Ukprn",
+          "value": "10005077"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "Instalments",
+          "value": "0"
+        },
+        {
+          "field": "AdditionalPayments",
+          "value": "0"
+        }
+      ],
+      "waitMs": 15000
+    }
+  ]
+}

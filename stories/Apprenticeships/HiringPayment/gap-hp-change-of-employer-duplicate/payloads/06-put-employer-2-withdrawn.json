@@ -1,0 +1,67 @@
+{
+  "consumerReference": "testing",
+  "learner": {
+    "uln": 11111218,
+    "learnerRef": "string",
+    "firstname": "Jamie",
+    "lastname": "Cole",
+    "dob": "2009-06-01",
+    "email": "jamie.cole@test.com",
+    "hasEhcp": false
+  },
+  "delivery": {
+    "englishAndMaths": [],
+    "onProgramme": [
+      {
+        "standardCode": 21,
+        "learnAimRef": "ZPROG001",
+        "agreementId": "123",
+        "startDate": "2026-10-01",
+        "expectedEndDate": "2028-09-30",
+        "completionDate": null,
+        "withdrawalDate": "2027-01-15",
+        "pauseDate": null,
+        "learningSupport": [],
+        "care": {
+          "careleaver": false,
+          "employerConsent": false
+        },
+        "aimSequenceNumber": 1,
+        "costs": [
+          {
+            "trainingPrice": 6400,
+            "epaoPrice": 1600,
+            "fromDate": "2026-10-01"
+          }
+        ],
+        "percentageOfTrainingLeft": 100,
+        "isFlexiJob": false
+      },
+      {
+        "standardCode": 21,
+        "learnAimRef": "ZPROG001",
+        "agreementId": "456",
+        "startDate": "2027-01-16",
+        "expectedEndDate": "2028-09-30",
+        "completionDate": null,
+        "withdrawalDate": "2027-03-31",
+        "pauseDate": null,
+        "learningSupport": [],
+        "care": {
+          "careleaver": false,
+          "employerConsent": false
+        },
+        "aimSequenceNumber": 1,
+        "costs": [
+          {
+            "trainingPrice": 4800,
+            "epaoPrice": 1200,
+            "fromDate": "2027-01-16"
+          }
+        ],
+        "percentageOfTrainingLeft": 100,
+        "isFlexiJob": false
+      }
+    ]
+  }
+}

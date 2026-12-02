@@ -1,21 +1,29 @@
 {
   "name": "E&M — Balancing on Census Date (FLP-1514)",
   "subGroup": "English & Maths",
-  "description": "Creates a 2-year apprenticeship (2027-04-01 to 2029-03-31), then PUTs a Maths aim (2027-04-01 to 2028-03-31) with completion on the census date (2027-09-30 = last day of month). Regression for FLP-1514: the Regular instalment for the completion month must be kept alongside the Balancing instalment. Bug: currently the Sep Regular is removed and its amount is folded into the Balancing.",
+  "description": "SLD POSTs a draft 2-year apprenticeship (2027-04-01 to 2029-03-31) with a Maths aim (2027-04-01 to 2028-03-31), and Commitments approves it. SLD then PUTs the Maths aim with completion on the census date (2027-09-30 = last day of month). Regression for FLP-1514: the Regular instalment for the completion month must be kept alongside the Balancing instalment. Bug: currently the Sep Regular is removed and its amount is folded into the Balancing.",
   "wipeOnRun": true,
   "steps": [
     {
-      "name": "Commitments Approves an Apprenticeship",
+      "name": "SLD Creates a Draft Apprenticeship with Maths",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
       "type": "Event",
       "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
-      "payloadFile": "01-apprenticeship-created-event.json",
+      "payloadFile": "02-apprenticeship-created-event.json",
       "delayMs": 3000
     },
     {
       "name": "Get Learner Key",
       "type": "Sql",
       "connectionName": "Learning",
-      "queryFile": "02-get-learner-key.sql",
+      "queryFile": "03-get-learner-key.sql",
       "extract": {
         "learnerKey": "LearnerKey"
       }
@@ -24,13 +32,13 @@
       "name": "SLD Submits Maths with Completion on Census Date",
       "verb": "PUT",
       "route": "/providers/10005077/learning/{learnerKey}",
-      "payloadFile": "03-put-enm-completion-on-census-date.json",
+      "payloadFile": "04-put-enm-completion-on-census-date.json",
       "extract": {}
     }
   ],
   "assertions": [
     {
-      "name": "6 Regular E&M instalments (Apr-Sep 2026)",
+      "name": "6 Regular E&M instalments (Apr-Sep 2027)",
       "type": "SQL",
       "connectionName": "Earnings",
       "queryFile": "count-enm-regular.sql",
@@ -54,7 +62,7 @@
       ]
     },
     {
-      "name": "Sep 2026 Regular instalment exists (AY 2728, DP 2)",
+      "name": "Sep 2027 Regular instalment exists (AY 2728, DP 2)",
       "type": "SQL",
       "connectionName": "Earnings",
       "queryFile": "sep-regular.sql",

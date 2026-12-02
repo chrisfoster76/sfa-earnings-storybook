@@ -2,6 +2,7 @@
 DELETE FROM History.ShortCourseLearningHistory;
 DELETE FROM [EpisodePrice];
 DELETE FROM EnglishAndMathsBreakInLearning;
+DELETE FROM EnglishAndMathsLearningSupport;
 DELETE FROM [EnglishAndMaths];
 DELETE FROM EpisodeBreakInLearning;
 DELETE FROM ApprenticeshipLearningSupport;

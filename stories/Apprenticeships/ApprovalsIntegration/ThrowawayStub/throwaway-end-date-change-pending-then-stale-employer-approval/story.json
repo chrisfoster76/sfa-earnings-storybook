@@ -1,0 +1,145 @@
+{
+  "name": "[NOT POSSIBLE IN PROD] [THROWAWAY STUB] End Date Change Pending, Then Stale Employer Approval",
+  "description": "NOT POSSIBLE IN PROD TODAY: Approvals never return pending for a planned end date (APPMAN-3322, 2026-11-18). This story exercises the mechanism in case that changes again. NEEDS THE THROWAWAY APPROVALS STUB: stop das-commitments-stubs, then from C:\\code\\sfa\\das-commitments-stubs run `node C:\\code\\sfa\\misc\\sfa-earnings-storybook\\scripts\\throwaway-approvals-stub\\server.js`. Step 1 sets the stub's verdicts through its control endpoint and fails (404) against the normal stub. FLP-2095 (L2). SLD POSTs a draft apprenticeship (2026-09-01 to 2027-07-31, single price), Commitments approves it, which sends one payments event. SLD then PUTs the same learner with the expected end date moved to 2027-05-31; the stub answers PlannedEndDate pending, so the flags are set and Earnings withholds. An employer approval then arrives for a different end date (2027-06-30), which no longer matches what Learning holds. Learning drops it as stale: both flags stay set, Learning and Earnings keep 2027-05-31, nothing is echoed, no episode is approved and no further payments event is sent. The approval step waits before the assertions so that anything it would have caused has arrived. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running).",
+  "wipeOnRun": true,
+  "tags": [
+    "Approvals Integration",
+    "Needs Throwaway Approvals Stub",
+    "Not Possible In Prod Today",
+    "FLP-2095"
+  ],
+  "steps": [
+    {
+      "name": "Set Throwaway Stub Verdicts (PlannedEndDate=EmployerApprovalRequested)",
+      "verb": "PUT",
+      "route": "http://localhost:3999/_control/verdicts",
+      "body": {
+        "PlannedEndDate": "EmployerApprovalRequested"
+      },
+      "extract": {}
+    },
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner and Learning Keys",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learning-keys.sql",
+      "extract": {
+        "learnerKey": "LearnerKey",
+        "learningKey": "LearningKey"
+      }
+    },
+    {
+      "name": "SLD Moves the Expected End Date to 2027-05-31 (stub: PlannedEndDate pending)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-end-date-change.json",
+      "extract": {},
+      "delayMs": 10000
+    },
+    {
+      "name": "Employer Approval Arrives for 2027-06-30 (stale)",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.LearningChangeApprovedEvent",
+      "payloadFile": "09-stale-learning-change-approved-event.json",
+      "delayMs": 10000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Payments were withheld for the pending change",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "10-eventhub-events.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Withholds",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Learning episode still needs further approval",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "06-episode-further-approval-needed.sql",
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "True"
+        }
+      ]
+    },
+    {
+      "name": "Earnings episode still needs further approval",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "08-earnings-further-approval-needed.sql",
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "True"
+        }
+      ]
+    },
+    {
+      "name": "Learning keeps the pending planned end date",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "05-episode-planned-end-date.sql",
+      "expected": [
+        {
+          "field": "PlannedEndDate",
+          "value": "2027-05-31"
+        }
+      ]
+    },
+    {
+      "name": "Earnings keeps the pending planned end date",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "07-earnings-planned-end-date.sql",
+      "expected": [
+        {
+          "field": "PlannedEndDate",
+          "value": "2027-05-31"
+        }
+      ]
+    },
+    {
+      "name": "Nothing is echoed to Approvals, no episode is approved and no payments event is sent after approval's",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "10-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "ApprovedLearningUpdates",
+          "value": "0"
+        },
+        {
+          "field": "EpisodeApprovals",
+          "value": "0"
+        },
+        {
+          "field": "OnProgrammePayments",
+          "value": "1"
+        }
+      ]
+    }
+  ]
+}

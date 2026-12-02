@@ -1,0 +1,218 @@
+{
+  "name": "Draft Becomes Opted In, then Price Change Pending Approval",
+  "description": "FLP-2247. Learning and Earnings must agree on whether an apprenticeship is enrolled for payment by DAS. Provider 10005077 is in both services' payments opt-in lists (and Earnings' earnings list) throughout; the opt-in date is 2026-08-01. SLD POSTs a draft starting 2026-07-20 (before the opt-in date, so not enrolled), then POSTs it again with the start date corrected to 2026-08-05 (so it should now be enrolled). Commitments approves it, then SLD PUTs a price change (6400/1600 to 7200/1800), which the local Approvals stub answers EmployerApprovalRequested. Expect DAS in both services, and the price change to be held for employer approval: FurtherApprovalNeeded in both, payments withheld, nothing released at the new price. Assertions state the desired behaviour. Learning sets FundingPlatform only on the first POST, so until FLP-2247 is fixed Learning should stay SLD, and Earnings releases payments at the unapproved price. Run with Earnings on ps-release-10.1, or on FLP-2234 with P3: on FLP-2183 without P3, Earnings is SLD as well, so the two wrongly agree. EventHub must be running locally.",
+  "wipeOnRun": true,
+  "tags": [
+    "Approvals Integration",
+    "FLP-2247"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship Starting Before the Opt-In Date (2026-07-20)",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-before-opt-in-date.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "SLD Corrects the Draft Start Date to After the Opt-In Date (2026-08-05)",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "02-post-corrected-start-date.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "03-apprenticeship-created-event.json",
+      "delayMs": 5000
+    },
+    {
+      "name": "Get Learner and Learning Keys",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "04-get-learning-keys.sql",
+      "extract": {
+        "learnerKey": "LearnerKey",
+        "learningKey": "LearningKey"
+      }
+    },
+    {
+      "name": "SLD Changes the Price (the local Approvals stub answers a price-only change EmployerApprovalRequested)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "05-put-price-change.json",
+      "extract": {},
+      "captureStatusAs": "putStatusCode"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "The PUT succeeds",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "putStatusCode",
+          "value": "202"
+        }
+      ]
+    },
+    {
+      "name": "Learning has one approved learning and episode",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-episode.sql",
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "1"
+        },
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Earnings has one approved learning and episode",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings-episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "1"
+        },
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Learning has the corrected start date and the new price",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-prices.sql",
+      "expected": [
+        {
+          "field": "PriceCount",
+          "value": "1"
+        },
+        {
+          "field": "FirstPriceStartDate",
+          "value": "2026-08-05"
+        },
+        {
+          "field": "LatestTrainingPrice",
+          "value": "7200"
+        },
+        {
+          "field": "LatestEndPointAssessmentPrice",
+          "value": "1800"
+        }
+      ]
+    },
+    {
+      "name": "Earnings has the new price",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings-episode.sql",
+      "expected": [
+        {
+          "field": "AgreedPrice",
+          "value": "9000"
+        }
+      ]
+    },
+    {
+      "name": "Earnings has the apprenticeship enrolled for payment by DAS (FundingPlatform DAS = 1)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings-episode.sql",
+      "expected": [
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Learning agrees: enrolled for payment by DAS (FundingPlatform DAS = 1)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-episode.sql",
+      "expected": [
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Learning episode needs further approval",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-episode.sql",
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Earnings episode needs further approval",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings-episode.sql",
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Earnings withholds payments for the learning",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "eventhub-events.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "Withholds",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Nothing is echoed to Approvals and no on-programme payments are released at the new price",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "eventhub-events.sql",
+      "expected": [
+        {
+          "field": "ApprovedLearningUpdates",
+          "value": "0"
+        },
+        {
+          "field": "OnProgrammePaymentsAt9000",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}

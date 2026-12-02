@@ -20,7 +20,8 @@ app.set('view engine', 'pug');
 app.set('views', path.join(STUB, 'views'));
 
 // ── Control ────────────────────────────────────────────────────────────────
-// verdicts: { StartDate?: status, Prices?: status }. A missing key falls back to the default rule.
+// verdicts: { StartDate?: status, Prices?: status, PlannedEndDate?: status, PendingApprovalsExist?: bool }.
+// A missing status key falls back to the default rule; PendingApprovalsExist defaults to false.
 let verdicts = {};
 const requests = [];
 
@@ -40,7 +41,7 @@ app.delete('/_control/requests', (req, res) => { requests.length = 0; res.json([
 
 // ── Approvals CoC ask ──────────────────────────────────────────────────────
 // Defaults match the real stub: StartDate by day (13th pending, 14th auto-rejected, else auto-approved);
-// Prices pending. Unlike the real stub, a Prices item is returned whenever NewPrices is sent.
+// Prices pending; PlannedEndDate auto-approved. Unlike the real stub, a Prices item is returned whenever NewPrices is sent.
 function defaultStartDateStatus(newStartDate) {
     switch (new Date(newStartDate).getUTCDate()) {
         case 13: return 'EmployerApprovalRequested';
@@ -68,14 +69,24 @@ app.put('/commitments-v2-api/approvals/:learningKey', (req, res) => {
     if (newPrices.length > 0) {
         result.push({ changeType: 'Prices', approvalStatus: verdicts.Prices || 'EmployerApprovalRequested', data: null });
     }
+    const plannedEndDate = changes.find(c => c.ChangeType === 'PlannedEndDate');
+    if (plannedEndDate) {
+        result.push({
+            changeType: 'PlannedEndDate',
+            approvalStatus: verdicts.PlannedEndDate || 'autoApproved',
+            data: { old: plannedEndDate.Data && plannedEndDate.Data.Old, new: plannedEndDate.Data && plannedEndDate.Data.New }
+        });
+    }
 
     if (result.length === 0) {
         console.log(`[throwaway] approvals ${req.params.learningKey}: nothing supported in ${JSON.stringify(changes.map(c => c.ChangeType))} -> 500`);
-        return res.status(500).json({ error: 'Throwaway stub: no StartDate change and no NewPrices' });
+        return res.status(500).json({ error: 'Throwaway stub: no StartDate or PlannedEndDate change and no NewPrices' });
     }
 
-    console.log(`[throwaway] approvals ${req.params.learningKey}: ${result.map(r => `${r.changeType}=${r.approvalStatus}`).join(', ')}`);
-    res.status(201).json({ changes: result, newPrices });
+    const pendingApprovalsExist = verdicts.PendingApprovalsExist === true;
+
+    console.log(`[throwaway] approvals ${req.params.learningKey}: ${result.map(r => `${r.changeType}=${r.approvalStatus}`).join(', ')}, pendingApprovalsExist=${pendingApprovalsExist}`);
+    res.status(201).json({ changes: result, newPrices, pendingApprovalsExist });
 });
 
 // ── Everything else: the real stub's modules ───────────────────────────────

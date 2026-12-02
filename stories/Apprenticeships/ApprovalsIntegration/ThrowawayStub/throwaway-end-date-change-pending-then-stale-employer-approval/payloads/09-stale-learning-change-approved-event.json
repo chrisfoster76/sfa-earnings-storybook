@@ -1,0 +1,13 @@
+{
+  "LearningKey": "{learningKey}",
+  "ApprenticeshipId": 200126,
+  "Changes": [
+    {
+      "ChangeType": "PlannedEndDate",
+      "Data": {
+        "Old": "2027-07-31",
+        "New": "2027-06-30"
+      }
+    }
+  ]
+}

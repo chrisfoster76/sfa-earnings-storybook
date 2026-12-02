@@ -1,0 +1,133 @@
+{
+  "name": "End Date Change Auto Approved",
+  "description": "FLP-2095. SLD POSTs a draft apprenticeship (2026-09-01 to 2027-07-31, single price), Commitments approves it, which sends one payments event. SLD then PUTs the same learner with a new expected end date (2027-05-31) and nothing else changed. Whether the new date is in an earlier, later or the same month makes no difference to us, because the verdict is Approvals' decision, so one story covers all three ACs. Learning marks the end date as needing approval and asks Approvals with a PlannedEndDate change and no NewPrices; the local Approvals stub always auto-approves a PlannedEndDate. The outer API clears Learning's flag, echoes the change to Approvals and tells Earnings no further approval is needed, so Earnings takes the new end date, its episode is not flagged, and a second payments event is sent. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally (the storybook checks before running): the expected events are waited for, then the ones that must not appear are checked.",
+  "wipeOnRun": true,
+  "tags": [
+    "Approvals Integration",
+    "FLP-2095"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "Approval sent one payments event",
+      "type": "Assert",
+      "connectionName": "EventHub",
+      "queryFile": "09-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "OnProgrammePayments",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "SLD Moves the Expected End Date to 2027-05-31",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-end-date-change.json",
+      "extract": {}
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Learning takes the new planned end date",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "05-episode-planned-end-date.sql",
+      "expected": [
+        {
+          "field": "PlannedEndDate",
+          "value": "2027-05-31"
+        }
+      ]
+    },
+    {
+      "name": "Learning episode does not need further approval",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "06-episode-further-approval-needed.sql",
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "False"
+        }
+      ]
+    },
+    {
+      "name": "Earnings has the new planned end date",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "07-earnings-planned-end-date.sql",
+      "expected": [
+        {
+          "field": "PlannedEndDate",
+          "value": "2027-05-31"
+        }
+      ]
+    },
+    {
+      "name": "Earnings episode does not need further approval",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "08-earnings-further-approval-needed.sql",
+      "expected": [
+        {
+          "field": "FurtherApprovalNeeded",
+          "value": "False"
+        }
+      ]
+    },
+    {
+      "name": "The end date change is echoed to Approvals and a second payments event is sent",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "09-eventhub-events.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "ApprovedPlannedEndDateTo31May",
+          "value": "1"
+        },
+        {
+          "field": "OnProgrammePayments",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "Payments are not withheld",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "09-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "Withholds",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}
