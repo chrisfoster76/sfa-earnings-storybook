@@ -45,6 +45,11 @@ public class Step
     /// </summary>
     public bool FireAndForget { get; set; } = false;
 
+    /// <summary>
+    /// If set, a successful response body is written to this file, relative to the story's folder.
+    /// </summary>
+    public string? SaveResponseTo { get; set; }
+
     // ── Event step properties ────────────────────────────────────────────
     /// <summary>Full type name of the NServiceBus event to publish (e.g. "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent").</summary>
     public string? EventType { get; set; }

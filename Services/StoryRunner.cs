@@ -271,6 +271,10 @@ public class StoryRunner
             return step.IgnoreFailureStatus;
 
         ExtractValues(step, responseBody, context);
+
+        if (!string.IsNullOrWhiteSpace(step.SaveResponseTo))
+            await File.WriteAllTextAsync(Path.Combine(folderPath, step.SaveResponseTo), responseBody);
+
         return true;
     }
 

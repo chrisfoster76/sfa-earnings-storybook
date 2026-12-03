@@ -87,16 +87,29 @@ if (args.Length > 0)
         return adhocSucceeded ? ExitPassed : ExitFailed;
     }
 
-    var storyId = args[0];
-    var allStories = loader.LoadAll();
-    var entry = allStories.FirstOrDefault(s => s.Id == storyId);
-
-    if (entry is null)
+    StoryEntry? entry;
+    if (command == "path")
     {
-        Console.WriteLine($"No story found with id '{storyId}'.");
-        Console.WriteLine($"Available ids: {string.Join(", ", allStories.Select(s => s.Id))}");
-        await StopEndpointAsync();
-        return ExitCouldNotRun;
+        if (args.Length < 2 || !File.Exists(Path.Combine(args[1], "story.json")))
+        {
+            Console.WriteLine("Usage: dotnet run -- path <folder containing story.json>");
+            await StopEndpointAsync();
+            return ExitCouldNotRun;
+        }
+
+        entry = loader.LoadFrom(args[1]);
+    }
+    else
+    {
+        var allStories = loader.LoadAll();
+        entry = allStories.FirstOrDefault(s => s.Id == args[0]);
+        if (entry is null)
+        {
+            Console.WriteLine($"No story found with id '{args[0]}'.");
+            Console.WriteLine($"Available ids: {string.Join(", ", allStories.Select(s => s.Id))}");
+            await StopEndpointAsync();
+            return ExitCouldNotRun;
+        }
     }
 
     PrintHeader();
