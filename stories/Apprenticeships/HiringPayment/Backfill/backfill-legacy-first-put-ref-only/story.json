@@ -1,0 +1,188 @@
+{
+  "name": "Backfill: legacy learner starting on the 1st, not held in Earnings, created by a PUT that changes only the ref",
+  "description": "FLP-2178 R1, group 3. A legacy learner whose real start date is the 1st of the month: Approvals' date (2026-10-01) is already right, so SLD's first PUT changes only the learner ref (change 22), no start date or price change. Before R1 only on-programme changes sent the on-programme PUT, so Earnings never received it and the learner waited for the date of birth nudge. With R1 (LearnerRef added to the outer API's HasOnProgrammeUpdate) the PUT reaches Earnings, which creates them off our calculation with the grant (2026-12-29, 2027-09-30), and the outer API releases once (2627 P5, 2728 P2). Commitments approves an apprenticeship SLD never POSTed: 17-year-old Riley Shaw, non-levy, provider 10005077. The story deletes the learner from Earnings and clears their Payments messages to simulate approval before 10.2. An assertion on Learning's history checks the PUT changed the ref and nothing else that reaches Earnings, so only R1 can make this pass. Needs: Learning, Earnings and the outer API on the FLP-2178 branches (E1, E2, L1, O1, R1); the outer API's ApprenticeshipUpdateLearner on; EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment",
+    "Backfill"
+  ],
+  "steps": [
+    {
+      "name": "Commitments Approves an Apprenticeship That Was Never a Draft",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "01-apprenticeship-created-event.json",
+      "delayMs": 7000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "02-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "Remove the Learner From Earnings Only (Simulates Approval Before 10.2 Went Live)",
+      "type": "Sql",
+      "connectionName": "Earnings",
+      "queryFile": "remove-from-earnings.sql",
+      "extract": {
+        "earningsHeldBeforeRemoval": "HeldBefore",
+        "earningsHeldAfterRemoval": "HeldAfter"
+      }
+    },
+    {
+      "name": "Start Payments' View of the Learner Clean (Nothing Released Before 10.2 Went Live)",
+      "type": "Sql",
+      "connectionName": "EventHub",
+      "queryFile": "clear-payments-messages.sql",
+      "extract": {
+        "paymentsMessagesAfterClearing": "PaymentsMessages"
+      }
+    },
+    {
+      "name": "SLD's First PUT: the Same Start Date (2026-10-01) and the Learner Ref",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "03-put-learner-ref-only.json",
+      "extract": {},
+      "ignoreFailureStatus": true,
+      "captureStatusAs": "putStatusCode",
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Setup: Earnings held the learner, the removal step deleted them, and Payments' view started clean",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "earningsHeldBeforeRemoval",
+          "value": "1"
+        },
+        {
+          "field": "earningsHeldAfterRemoval",
+          "value": "0"
+        },
+        {
+          "field": "paymentsMessagesAfterClearing",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "The PUT succeeds (caveat 15)",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "putStatusCode",
+          "value": "202"
+        }
+      ]
+    },
+    {
+      "name": "Learning: the start date unchanged and the learner ref stored, still SLD",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-episode.sql",
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "Approved",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "LearnerRef",
+          "value": "R1LEGACY01"
+        },
+        {
+          "field": "StartDate",
+          "value": "2026-10-01"
+        }
+      ]
+    },
+    {
+      "name": "Learning: the PUT changed the ref and nothing else that reaches Earnings on its own (so only R1 sends the on-programme PUT)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-changes.sql",
+      "expected": [
+        {
+          "field": "Updates",
+          "value": "1"
+        },
+        {
+          "field": "LearnerRefChanges",
+          "value": "1"
+        },
+        {
+          "field": "OtherOnProgrammeChanges",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Earnings: created on the ref-only PUT, off our calculation, grant due from the 1st (2026-12-29, 2027-09-30)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings.sql",
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "FirstGrantDue",
+          "value": "2026-12-29"
+        },
+        {
+          "field": "SecondGrantDue",
+          "value": "2027-09-30"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "Payments: exactly one message (R2), with the ref and the grant (2627 P5, 2728 P2)",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "1"
+        },
+        {
+          "field": "LearnerRefInLatestMessage",
+          "value": "R1LEGACY01"
+        },
+        {
+          "field": "HiringGrantPeriodsInLatestMessage",
+          "value": "2627-5,2728-2"
+        }
+      ],
+      "waitMs": 15000
+    }
+  ]
+}

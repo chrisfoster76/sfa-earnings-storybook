@@ -1,0 +1,102 @@
+{
+  "name": "HP withdrawal",
+  "description": "FLP-2125 AC1. Extends hp-not-opted-in-withdrawn-grant-cleared, which withdraws before day 90. Provider 10005080 must NOT be in the local EarningsOptedInProviders, so the learner is off the full calculation (SLD) and earns only the hiring payment. 22-year-old (DOB 2004-06-01), start 2026-10-01, non-levy: approval earns both grants (due 2026-12-29 and 2027-09-30) and sends them to Payments. SLD then withdraws the learner on 2027-09-29, the day before the second grant is due. Earnings keeps the first grant and removes the second, and the release sends Payments a grant-only message with just the first grant (earning type 18), which is how Payments is told the second has gone. Needs: Earnings on ps-release-10.2 or later, the outer API's ApprenticeshipUpdateLearner on, and EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 5000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Withdraws the Learner on 2027-09-29 (after day 90, before day 365)",
+      "verb": "PUT",
+      "route": "/providers/10005080/learning/{learnerKey}",
+      "payloadFile": "04-put-withdrawn.json",
+      "extract": {},
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Earnings: off the calculation (SLD), withdrawn 2027-09-29, only the first grant (due 2026-12-29) left",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "WithdrawalDate",
+          "value": "2027-09-29"
+        },
+        {
+          "field": "Instalments",
+          "value": "0"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "1"
+        },
+        {
+          "field": "LatestHiringGrantDueDate",
+          "value": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "name": "Payments: two messages, approval then withdrawal; the latest has only the first grant",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "2"
+        },
+        {
+          "field": "PeriodsInLatestMessage",
+          "value": "1"
+        },
+        {
+          "field": "FirstHiringGrantsInLatestMessage",
+          "value": "1"
+        }
+      ]
+    }
+  ]
+}

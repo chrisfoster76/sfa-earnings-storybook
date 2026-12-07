@@ -1,0 +1,178 @@
+{
+  "name": "Backfill: learner on our calculation without the hiring grant, healed by the date of birth nudge",
+  "description": "FLP-2178 T1, group 1. SLD POSTs a draft for a 17-year-old (Casey Morgan, DOB 2009-06-01, start 2026-10-01) at opted-in provider 10005077 and a non-levy employer approves it: on our calculation (DAS) with the hiring grant. To simulate a learner approved on 10.1, before the grant existed, the story deletes the grant rows in Earnings and clears this learner's Payments messages in EventHub. The nudge adds a second to the date of birth in Learning; SLD's next PUT, with unchanged data, writes the real date back and reports DateOfBirthChanged, so the outer API sends the on-programme PUT. Earnings holds the learner, so today's recalculation (H3) restores the grant and the outer API releases: one Payments message (the full DAS message) with the ref and both grant instalments (2627 P5, 2728 P2). The PUT brings the same ref, so change 22 plays no part: the nudge alone triggers it. No new code is exercised for this group; it proves the nudge. Needs: Learning, Earnings and the outer API on 10.2 or the FLP-2178 branches; the outer API's ApprenticeshipUpdateLearner on; EventHub running with --env local. Passed 2026-12-07.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment",
+    "Backfill"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 7000
+    },
+    {
+      "name": "Remove the Hiring Grant From Earnings (Simulates Approval on 10.1)",
+      "type": "Sql",
+      "connectionName": "Earnings",
+      "queryFile": "remove-hiring-grant.sql",
+      "extract": {
+        "grantsBeforeRemoval": "GrantsBefore",
+        "grantsAfterRemoval": "GrantsAfter"
+      }
+    },
+    {
+      "name": "Start Payments' View of the Learner Clean (Nothing Released Before 10.2 Went Live)",
+      "type": "Sql",
+      "connectionName": "EventHub",
+      "queryFile": "clear-payments-messages.sql",
+      "extract": {
+        "paymentsMessagesAfterClearing": "PaymentsMessages"
+      }
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "Nudge the Date of Birth in Learning (S2)",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "nudge-date-of-birth.sql",
+      "extract": {
+        "nudged": "Nudged",
+        "dateOfBirthAfterNudge": "DateOfBirthAfterNudge"
+      }
+    },
+    {
+      "name": "SLD's Next PUT, Unchanged (the Real Date of Birth Goes Back)",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-unchanged.json",
+      "extract": {},
+      "ignoreFailureStatus": true,
+      "captureStatusAs": "putStatusCode",
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Setup: the grant was there after approval, the removal step deleted it, Payments' view started clean, and the nudge moved the date of birth",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "grantsBeforeRemoval",
+          "value": "2"
+        },
+        {
+          "field": "grantsAfterRemoval",
+          "value": "0"
+        },
+        {
+          "field": "paymentsMessagesAfterClearing",
+          "value": "0"
+        },
+        {
+          "field": "nudged",
+          "value": "1"
+        },
+        {
+          "field": "dateOfBirthAfterNudge",
+          "value": "2009-06-01 00:00:01"
+        }
+      ]
+    },
+    {
+      "name": "The PUT succeeds",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "putStatusCode",
+          "value": "202"
+        }
+      ]
+    },
+    {
+      "name": "Learning: the real date of birth is back",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learner-date-of-birth.sql",
+      "expected": [
+        {
+          "field": "DateOfBirth",
+          "value": "2009-06-01 00:00:00"
+        }
+      ]
+    },
+    {
+      "name": "Earnings: the hiring grant is back, due 2026-12-29 and 2027-09-30, on our calculation",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings.sql",
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "FirstGrantDue",
+          "value": "2026-12-29"
+        },
+        {
+          "field": "SecondGrantDue",
+          "value": "2027-09-30"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "Payments: one message, with the learner ref and both grant instalments",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "1"
+        },
+        {
+          "field": "LearnerRefInLatestMessage",
+          "value": "BACKFILL1"
+        },
+        {
+          "field": "HiringGrantPeriodsInLatestMessage",
+          "value": "2627-5,2728-2"
+        }
+      ],
+      "waitMs": 15000
+    }
+  ]
+}

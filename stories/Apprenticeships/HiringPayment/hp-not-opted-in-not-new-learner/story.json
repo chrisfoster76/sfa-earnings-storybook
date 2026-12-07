@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: provider not opted in, not a new learner",
+  "name": "HP provider not opted in, not a new learner",
   "description": "FLP-1947 (H5). A 17-year-old learner (Casey Ward, DOB 2009-06-01) has an approved apprenticeship at provider 10005078 (starts 2026-08-01, withdrawn 2026-09-25), then starts a second with a different NON-LEVY employer at provider 10005080 (2026-10-01 to 2028-09-30). The earlier approved apprenticeship means the learner isn't a new apprenticeship learner, so the second draft is stored without earnings (UsingEarnAndPayCalc = 0, FundingPlatform = SLD) and earns only the hiring payment on approval: £1,000 on day 90 (2026-12-29, 2627 period 5) and £1,000 on day 365 (2027-09-30, 2728 period 2). Story 12b. 10005080 must NOT be in the local EarningsOptedInProviders, so the learner is off the calculation for both reasons, and neither should block the hiring payment.",
   "wipeOnRun": true,
   "steps": [

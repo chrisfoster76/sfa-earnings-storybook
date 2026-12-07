@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: legacy approval",
+  "name": "HP legacy approval",
   "description": "FLP-1947 AC1 on the legacy route (FLP-2234). Commitments approves an apprenticeship that SLD never POSTed as a draft. Learner: 17-year-old Sam Turner (DOB 2009-06-01), start 2026-10-01, expected end 2028-09-30, NON-LEVY employer, provider 10005077. Learning publishes ApprovedLearningCreatedEvent and Earnings stores the learner off the full calculation (UsingEarnAndPayCalc = 0, FundingPlatform = SLD). Opted-in provider or not, a legacy learner earns only the hiring payment: £1,000 on day 90 (2026-12-29, 2627 period 5) and £1,000 on day 365 (2027-09-30, 2728 period 2).",
   "wipeOnRun": true,
   "steps": [

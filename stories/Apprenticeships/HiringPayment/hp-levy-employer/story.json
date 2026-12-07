@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: levy employer",
+  "name": "HP levy employer",
   "description": "FLP-1947. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the normal earnings show that the calculation ran. As hp-opted-in (17 years old, start 2026-10-01), except that the employer approving it is LEVY. Expect 24 instalments and 4 incentives, approved, and no hiring payment.",
   "wipeOnRun": true,
   "steps": [

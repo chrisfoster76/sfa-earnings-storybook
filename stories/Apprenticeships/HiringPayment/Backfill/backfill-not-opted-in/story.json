@@ -1,0 +1,178 @@
+{
+  "name": "Backfill: learner at a provider not opted in, not held in Earnings, created on the PUT",
+  "description": "FLP-2178 T1, group 2 (group 4, opted in but not new, takes the same path). SLD POSTs a draft for a 17-year-old (Sam Okafor, DOB 2009-06-01, start 2026-10-01) at provider 10005080, which must NOT be in the local EarningsOptedInProviders, and a non-levy employer approves it. 10.1 only stored opted-in learners, so the story deletes the learner from Earnings and clears their Payments messages to simulate approval before 10.2. The nudge adds a second to the date of birth in Learning; SLD's next PUT, with unchanged data, reports DateOfBirthChanged, so the outer API sends the on-programme PUT with the approval block (O1). Earnings doesn't hold the learning, so it creates it off our calculation (SLD) with the hiring grant (E1) and reports a new version; the outer API releases. Exactly ONE Payments message: the create approves without releasing (ApproveWithoutReleasing, R2), so a second message means the double send is back. The POST already stored the ref, so the PUT carries no change 22 and R1 plays no part: the nudge triggers it. (On PROD a learner's first 10.2 PUT would carry 22 and, with R1, reach Earnings without the nudge.) Needs: Learning, Earnings and the outer API on the FLP-2178 branches (E1 create on the PUT, E2, L1 employer fields, O1 approval block); the outer API's ApprenticeshipUpdateLearner on; EventHub running with --env local. Passed 2026-12-07.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment",
+    "Backfill"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 7000
+    },
+    {
+      "name": "Remove the Learner From Earnings Only (Simulates Approval Before 10.2 Went Live)",
+      "type": "Sql",
+      "connectionName": "Earnings",
+      "queryFile": "remove-from-earnings.sql",
+      "extract": {
+        "earningsHeldBeforeRemoval": "HeldBefore",
+        "earningsHeldAfterRemoval": "HeldAfter"
+      }
+    },
+    {
+      "name": "Start Payments' View of the Learner Clean (Nothing Released Before 10.2 Went Live)",
+      "type": "Sql",
+      "connectionName": "EventHub",
+      "queryFile": "clear-payments-messages.sql",
+      "extract": {
+        "paymentsMessagesAfterClearing": "PaymentsMessages"
+      }
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "Nudge the Date of Birth in Learning (S2)",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "nudge-date-of-birth.sql",
+      "extract": {
+        "nudged": "Nudged",
+        "dateOfBirthAfterNudge": "DateOfBirthAfterNudge"
+      }
+    },
+    {
+      "name": "SLD's Next PUT, Unchanged (the Real Date of Birth Goes Back)",
+      "verb": "PUT",
+      "route": "/providers/10005080/learning/{learnerKey}",
+      "payloadFile": "04-put-unchanged.json",
+      "extract": {},
+      "ignoreFailureStatus": true,
+      "captureStatusAs": "putStatusCode",
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Setup: Earnings held the learner, the removal step deleted them, Payments' view started clean, and the nudge moved the date of birth",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "earningsHeldBeforeRemoval",
+          "value": "1"
+        },
+        {
+          "field": "earningsHeldAfterRemoval",
+          "value": "0"
+        },
+        {
+          "field": "paymentsMessagesAfterClearing",
+          "value": "0"
+        },
+        {
+          "field": "nudged",
+          "value": "1"
+        },
+        {
+          "field": "dateOfBirthAfterNudge",
+          "value": "2009-06-01 00:00:01"
+        }
+      ]
+    },
+    {
+      "name": "The PUT succeeds",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "putStatusCode",
+          "value": "202"
+        }
+      ]
+    },
+    {
+      "name": "Learning: the real date of birth is back",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learner-date-of-birth.sql",
+      "expected": [
+        {
+          "field": "DateOfBirth",
+          "value": "2009-06-01 00:00:00"
+        }
+      ]
+    },
+    {
+      "name": "Earnings: created on the PUT, off our calculation (SLD), with the hiring grant due 2026-12-29 and 2027-09-30",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings.sql",
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "FirstGrantDue",
+          "value": "2026-12-29"
+        },
+        {
+          "field": "SecondGrantDue",
+          "value": "2027-09-30"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "Payments: exactly one message (no double send, R2), with the learner ref and both grant instalments",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "1"
+        },
+        {
+          "field": "LearnerRefInLatestMessage",
+          "value": "BACKFILL2"
+        },
+        {
+          "field": "HiringGrantPeriodsInLatestMessage",
+          "value": "2627-5,2728-2"
+        }
+      ],
+      "waitMs": 15000
+    }
+  ]
+}

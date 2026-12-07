@@ -1,0 +1,102 @@
+{
+  "name": "HP break in learning",
+  "description": "FLP-2127 AC2 and AC3. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the learner is on the full calculation (DAS). 22-year-old (DOB 2004-06-01), start 2026-10-01, non-levy: approval earns both grants (due 2026-12-29 and 2027-09-30). SLD then records a break for all of January 2027 (paused 2026-12-31, back 2027-02-01), after the first grant was due. The first grant stays on 2026-12-29; the second moves on by the 31-day break to 2027-10-31. The PUT's new earnings are released to Payments with both grants. Needs: Earnings on ps-release-10.2 or later and EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 5000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Records a Break for All of January 2027 (after day 90, before day 365), with a Return on 2027-02-01",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-break-and-return.json",
+      "extract": {},
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Earnings: on the full calculation, first grant still due 2026-12-29, second moved a month to 2027-10-31",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "PeriodsInLearning",
+          "value": "2"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "FirstHiringGrantDueDate",
+          "value": "2026-12-29"
+        },
+        {
+          "field": "LatestHiringGrantDueDate",
+          "value": "2027-10-31"
+        }
+      ]
+    },
+    {
+      "name": "Payments: two messages, approval then the break; the latest has both grants",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "2"
+        },
+        {
+          "field": "FirstHiringGrantsInLatestMessage",
+          "value": "1"
+        },
+        {
+          "field": "SecondHiringGrantsInLatestMessage",
+          "value": "1"
+        }
+      ]
+    }
+  ]
+}

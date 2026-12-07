@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: draft not yet approved",
+  "name": "HP draft not yet approved",
   "description": "FLP-1947. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the normal earnings show that the calculation ran. An eligible 17-year-old's draft (start 2026-10-01) is POSTed but never approved. Expect 24 instalments and 4 incentives, not approved, and no hiring payment. The outer API's draft employer type (its Levy = 0) is stored by Earnings as NonLevy (0), so the draft meets every rule and only the missing approval stops the hiring payment.",
   "wipeOnRun": true,
   "steps": [

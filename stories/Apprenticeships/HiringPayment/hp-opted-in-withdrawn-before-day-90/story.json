@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: opted-in learner withdrawn a month in",
+  "name": "HP opted-in learner withdrawn a month in",
   "description": "FLP-2175, extending hp-aged-16. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the learner is on the full calculation (DAS). 16-year-old (DOB 2010-10-01), start 2026-10-01, non-levy: approval earns 24 instalments, 4 incentives and both hiring payments, and sends them to Payments. SLD then withdraws the learner on 2026-11-01, inside the qualifying period and before day 90 (2026-12-29). Earnings removes everything, and the release sends Payments a message with an empty earnings array, which is how Payments is told a DAS learner's earnings have gone. That includes the hiring payment, so this is the control for gap-hp-not-opted-in-withdrawn-grant-not-cleared. Needs: Earnings on FLP-2175-hiring-grant-earnings-to-payments (sends the grant to Payments), the outer API's ApprenticeshipUpdateLearner on, and EventHub running with --env local.",
   "wipeOnRun": true,
   "tags": [

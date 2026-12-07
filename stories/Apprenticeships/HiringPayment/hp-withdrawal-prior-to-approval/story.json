@@ -1,0 +1,97 @@
+{
+  "name": "HP withdrawal prior to approval",
+  "description": "FLP-2125 AC2. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the learner is on the full calculation (DAS). 20-year-old (DOB 2006-06-01), start 2026-10-01, non-levy, so no 16-18 incentives. SLD POSTs the draft, then re-POSTs it (still unapproved) withdrawn on 2027-09-29, the day before the second grant is due. The employer then approves. Approval calculates from the stored withdrawal: only the first grant (due 2026-12-29), and on-programme earnings for the 11 census dates up to the withdrawal (31 Oct 2026 to 31 Aug 2027). One Payments message is sent, at approval, with only the remaining earnings. Needs: Earnings on ps-release-10.2 or later and EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "SLD Re-submits the Draft, Withdrawn on 2027-09-29 (after day 90, before day 365)",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "02-post-apprenticeship-withdrawn.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "03-apprenticeship-created-event.json",
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Earnings: on the full calculation, withdrawn 2027-09-29, only the first grant (due 2026-12-29) calculated",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "episode.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        },
+        {
+          "field": "IsApproved",
+          "value": "1"
+        },
+        {
+          "field": "WithdrawalDate",
+          "value": "2027-09-29"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "1"
+        },
+        {
+          "field": "LatestHiringGrantDueDate",
+          "value": "2026-12-29"
+        },
+        {
+          "field": "Incentives",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Payments: one message, at approval, with the first grant and 11 on-programme periods",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "1"
+        },
+        {
+          "field": "HiringGrantsInLatestMessage",
+          "value": "1"
+        },
+        {
+          "field": "FirstHiringGrantsInLatestMessage",
+          "value": "1"
+        },
+        {
+          "field": "OnProgrammeInLatestMessage",
+          "value": "11"
+        }
+      ]
+    }
+  ]
+}

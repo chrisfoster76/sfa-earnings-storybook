@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: aged 25 on the start date",
+  "name": "HP aged 25 on the start date",
   "description": "FLP-1947. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the normal earnings show that the calculation ran. Upper age limit, excluded side: a day older than hp-aged-24. DOB 2001-10-01, start 2026-10-01, non-levy: 25 on the start date. Expect 24 instalments, approved, and no hiring payment or incentives.",
   "wipeOnRun": true,
   "steps": [

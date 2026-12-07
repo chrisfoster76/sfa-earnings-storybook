@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: price change on an opted-in learner",
+  "name": "HP price change on an opted-in learner",
   "description": "FLP-1947. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the normal earnings show that the calculation ran. As hp-opted-in, then SLD PUTs a price change (training 6400 -> 7200, EPA 1600 -> 1800). The local Approvals stub answers EmployerApprovalRequested, so the episode needs further approval, but Earnings still takes the new price and recalculates. Expect 24 instalments, on-programme 7200 and completion 1800, and the hiring payments unchanged and not duplicated. Holding the hiring payment while pending is FLP-2190. Needs das-commitments-stubs and the outer API's ApprenticeshipUpdateLearner setting on.",
   "wipeOnRun": true,
   "steps": [

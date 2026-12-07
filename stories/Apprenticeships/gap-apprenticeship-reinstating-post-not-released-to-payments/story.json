@@ -1,0 +1,127 @@
+{
+  "name": "GAP: Reinstating POST Is Not Released to Payments",
+  "description": "Found under FLP-2085 (logged earlier as 'No release on the POST path at all' in projects/earnings/tickets/upcoming/reinstatement-further-approval.md). The control is ForceEarningsSync/apprenticeship-force-earnings-sync-reinstatement, which is this story with the force set. SLD POSTs a draft apprenticeship for provider 10005077 (opted in, so DAS) and Commitments approves it, which releases its earnings to Payments. SLD then DELETEs it, which releases again so Payments clears them. With every episode removed the learner drops out of SLD's GET, so the next submission is a POST. Learning reinstates the learning, and the outer API (CreateLearnerCommandHandler) sends the on-programme update to Earnings, which recalculates and reinstates the earnings (11 monthly instalments, Sep 2026 to Jul 2027). Without ForceEarningsSync the outer API never calls release-earnings, so Payments is left with the empty message from the removal while Earnings holds the full earnings again. Asserts today's behaviour: 2 on-programme releases, approval and removal. Once the outer API releases on a reinstating POST, expect 3, then rename without the gap- prefix. Needs EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Reinstatement",
+    "Gap"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      },
+      "delayMs": 7000
+    },
+    {
+      "name": "Approval released on-programme earnings once",
+      "type": "Assert",
+      "connectionName": "EventHub",
+      "queryFile": "06-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "OnProgrammeReleases",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "SLD Removes the Apprenticeship",
+      "verb": "DELETE",
+      "route": "/providers/10005077/learning/{learnerKey}?academicYear=2627",
+      "extract": {},
+      "delayMs": 7000
+    },
+    {
+      "name": "Removal released again so Payments clears the earnings",
+      "type": "Assert",
+      "connectionName": "EventHub",
+      "queryFile": "06-eventhub-events.sql",
+      "expected": [
+        {
+          "field": "OnProgrammeReleases",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "SLD Reinstates the Apprenticeship by POST (no ForceEarningsSync)",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Learning episode is reinstated and still approved",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "04-learning-episode-state.sql",
+      "expected": [
+        {
+          "field": "IsRemoved",
+          "value": "False"
+        },
+        {
+          "field": "IsApproved",
+          "value": "True"
+        }
+      ]
+    },
+    {
+      "name": "Earnings episode is reinstated with its 11 monthly instalments back (DAS)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "05-earnings-episode-state.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "IsRemoved",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "1"
+        },
+        {
+          "field": "NonZeroInstalments",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "name": "GAP: still only two on-programme releases (approval and removal); the reinstatement is never released, so Payments holds no earnings",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "06-eventhub-events.sql",
+      "waitMs": 15000,
+      "expected": [
+        {
+          "field": "OnProgrammeReleases",
+          "value": "2"
+        }
+      ]
+    }
+  ]
+}

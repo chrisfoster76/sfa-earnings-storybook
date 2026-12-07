@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: starts the day before 1 October 2026",
+  "name": "HP starts the day before 1 October 2026",
   "description": "FLP-1947. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the normal earnings show that the calculation ran. A 17-year-old with a non-levy employer starts on 2026-09-30, the day before the hiring payment begins. Expect 24 instalments and 4 incentives, approved, and no hiring payment.",
   "wipeOnRun": true,
   "steps": [

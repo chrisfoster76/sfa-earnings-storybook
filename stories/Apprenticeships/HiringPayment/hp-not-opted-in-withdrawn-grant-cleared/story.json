@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: SLD learner withdrawn a month in, grant cleared in Payments",
+  "name": "HP SLD learner withdrawn a month in, grant cleared in Payments",
   "description": "FLP-2175 (finding 2, fixed by P4). Extends hp-not-opted-in: provider 10005080 must NOT be in the local EarningsOptedInProviders, so the learner is off the full calculation (SLD) and earns only the hiring payment. 17-year-old (DOB 2009-06-01), start 2026-10-01, non-levy. Approval sends Payments a grant-only message with both instalments. SLD then withdraws the learner on 2026-11-01, before day 90 (2026-12-29). Earnings removes both grants and the release sends Payments the grant-only message with an empty earnings array, which is how Payments is told the grant has gone (as for any earning; see the control hp-opted-in-withdrawn-before-day-90). Before P4 nothing was sent and Payments kept the grant. Open on Payments V2's side: their content-based grant-only check (ContainsOnlyHiringPaymentEarnings) doesn't recognise the empty message as grant-only. Needs: Earnings on FLP-2175-hiring-grant-earnings-to-payments, the outer API's ApprenticeshipUpdateLearner on, and EventHub running with --env local.",
   "wipeOnRun": true,
   "tags": [

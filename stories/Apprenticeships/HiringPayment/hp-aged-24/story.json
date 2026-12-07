@@ -1,5 +1,5 @@
 {
-  "name": "Hiring payment: aged 24, 25 the day after starting",
+  "name": "HP aged 24, 25 the day after starting",
   "description": "FLP-1947. Opted-in provider 10005077 (assumed to be in Earnings' local EarningsOptedInProviders and PaymentsOptedInProviders), so the normal earnings show that the calculation ran. Upper age limit, included side. DOB 2001-10-02, start 2026-10-01, non-levy: 24 on the start date and 25 the next day, so 25 by both milestones. Expect both hiring payments (age is taken at the start), 24 instalments and no incentives (no EHCP, not a care leaver).",
   "wipeOnRun": true,
   "steps": [

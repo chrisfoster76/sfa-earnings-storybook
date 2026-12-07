@@ -1,0 +1,168 @@
+{
+  "name": "Backfill: legacy learner not held in Earnings, created by their first PUT",
+  "description": "FLP-2178 T0 and T1, group 3. Began as gap-hp-legacy-not-in-earnings-first-put-fails (hiring-payment-caveats.md #15): a legacy learner Earnings doesn't hold had their first PUT fail on the release. Commitments approves an apprenticeship SLD never POSTed (the legacy route): 17-year-old Jordan Reid, non-levy, provider 10005077; Learning stores Approvals' start (2026-10-01) and a blank ref. The story deletes the learner from Earnings and clears their Payments messages to simulate approval before 10.2. SLD's first PUT brings the real start (2026-10-15) and the ref; no nudge needed, the start date and prices changes reach Earnings anyway. It must succeed (caveat 15, E2), and Earnings, not holding the learner, creates them from the PUT (E1) off our calculation with the grant due from the real start (2027-01-12, 2027-10-14). The outer API releases once: exactly one Payments message with 2627 P6 and 2728 P3, never Approvals' 1st-of-month dates (P5, P2). SLD platform, so Approvals isn't asked about the start date. Its PUT also changes the start date, so it reaches Earnings with or without R1; for a learner whose real start is the 1st (only the ref changes) see backfill-legacy-first-put-ref-only. Needs: Learning, Earnings and the outer API on the FLP-2178 branches (E1 create on the PUT, E2, L1 employer fields, O1 approval block); the outer API's ApprenticeshipUpdateLearner on; EventHub running with --env local. Passed 2026-12-07.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment",
+    "Backfill"
+  ],
+  "steps": [
+    {
+      "name": "Commitments Approves an Apprenticeship That Was Never a Draft",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "01-apprenticeship-created-event.json",
+      "delayMs": 7000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "02-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "Remove the Learner From Earnings Only (Simulates Approval Before 10.2 Went Live)",
+      "type": "Sql",
+      "connectionName": "Earnings",
+      "queryFile": "remove-from-earnings.sql",
+      "extract": {
+        "earningsHeldBeforeRemoval": "HeldBefore",
+        "earningsHeldAfterRemoval": "HeldAfter"
+      }
+    },
+    {
+      "name": "Start Payments' View of the Learner Clean (Nothing Released Before 10.2 Went Live)",
+      "type": "Sql",
+      "connectionName": "EventHub",
+      "queryFile": "clear-payments-messages.sql",
+      "extract": {
+        "paymentsMessagesAfterClearing": "PaymentsMessages"
+      }
+    },
+    {
+      "name": "SLD's First PUT: the Real Start Date (2026-10-15) and the Learner Ref",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "03-put-real-start-and-learner-ref.json",
+      "extract": {},
+      "ignoreFailureStatus": true,
+      "captureStatusAs": "putStatusCode",
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Setup: Earnings held the learner, the removal step deleted them, and Payments' view started clean",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "earningsHeldBeforeRemoval",
+          "value": "1"
+        },
+        {
+          "field": "earningsHeldAfterRemoval",
+          "value": "0"
+        },
+        {
+          "field": "paymentsMessagesAfterClearing",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "The PUT succeeds (caveat 15)",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "putStatusCode",
+          "value": "202"
+        }
+      ]
+    },
+    {
+      "name": "Learning: the real start date and the learner ref, still SLD",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-episode.sql",
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "Approved",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "LearnerRef",
+          "value": "T0LEGACY01"
+        },
+        {
+          "field": "StartDate",
+          "value": "2026-10-15"
+        }
+      ]
+    },
+    {
+      "name": "Earnings: created on the PUT, off our calculation, grant due from the real start (2027-01-12, 2027-10-14)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings.sql",
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "1"
+        },
+        {
+          "field": "UsingEarnAndPayCalc",
+          "value": "0"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "HiringGrants",
+          "value": "2"
+        },
+        {
+          "field": "FirstGrantDue",
+          "value": "2027-01-12"
+        },
+        {
+          "field": "SecondGrantDue",
+          "value": "2027-10-14"
+        }
+      ],
+      "waitMs": 15000
+    },
+    {
+      "name": "Payments: exactly one message (no double send, R2), with the ref and the grant from the real start date (2627 P6, 2728 P3)",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "1"
+        },
+        {
+          "field": "LearnerRefInLatestMessage",
+          "value": "T0LEGACY01"
+        },
+        {
+          "field": "HiringGrantPeriodsInLatestMessage",
+          "value": "2627-6,2728-3"
+        }
+      ],
+      "waitMs": 15000
+    }
+  ]
+}
