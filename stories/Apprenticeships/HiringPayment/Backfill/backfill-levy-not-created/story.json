@@ -1,0 +1,158 @@
+{
+  "name": "Backfill: levy learner not held in Earnings, first PUT with the ref doesn't create them or send anything to Payments",
+  "description": "FLP-2178, no create without a grant (2026-12-07). A learner approved before 10.2 whose grant comes out empty is not created on the PUT: nothing has ever been sent to Payments for them, so an empty first message would clear nothing. Commitments approves an apprenticeship SLD never POSTed: 17-year-old Morgan Hale, levy (the only thing that makes them ineligible), provider 10005077, start 2026-10-01. The story deletes the learner from Earnings and clears their Payments messages to simulate approval before 10.2. SLD's first PUT changes only the learner ref (change 22), so R1 sends the on-programme PUT with the approval details; Earnings works out an empty grant and stores nothing; the change 22 release finds no learning and sends nothing. The PUT step waits 15 seconds (the time the other Backfill stories allow for a Payments message) before the checks that nothing was stored or sent, as those can't be polled. Before the change this created the learner and sent an empty grant-only message. Needs: Learning, Earnings and the outer API on the FLP-2178 branches (E1, E2, L1, O1, R1 and the no-grant check); the outer API's ApprenticeshipUpdateLearner on; EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment",
+    "Backfill"
+  ],
+  "steps": [
+    {
+      "name": "Commitments Approves an Apprenticeship That Was Never a Draft (Levy)",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "01-apprenticeship-created-event.json",
+      "delayMs": 7000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "02-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "Remove the Learner From Earnings Only (Simulates Approval Before 10.2 Went Live)",
+      "type": "Sql",
+      "connectionName": "Earnings",
+      "queryFile": "remove-from-earnings.sql",
+      "extract": {
+        "earningsHeldBeforeRemoval": "HeldBefore",
+        "earningsHeldAfterRemoval": "HeldAfter"
+      }
+    },
+    {
+      "name": "Start Payments' View of the Learner Clean (Nothing Released Before 10.2 Went Live)",
+      "type": "Sql",
+      "connectionName": "EventHub",
+      "queryFile": "clear-payments-messages.sql",
+      "extract": {
+        "paymentsMessagesAfterClearing": "PaymentsMessages"
+      }
+    },
+    {
+      "name": "SLD's First PUT: the Same Start Date (2026-10-01) and the Learner Ref, Then Wait 15 Seconds",
+      "verb": "PUT",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "03-put-learner-ref-only.json",
+      "extract": {},
+      "ignoreFailureStatus": true,
+      "captureStatusAs": "putStatusCode",
+      "delayMs": 15000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Setup: Earnings held the learner, the removal step deleted them, and Payments' view started clean",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "earningsHeldBeforeRemoval",
+          "value": "1"
+        },
+        {
+          "field": "earningsHeldAfterRemoval",
+          "value": "0"
+        },
+        {
+          "field": "paymentsMessagesAfterClearing",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "The PUT succeeds",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "putStatusCode",
+          "value": "202"
+        }
+      ]
+    },
+    {
+      "name": "Learning: the start date unchanged and the learner ref stored, still SLD",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-episode.sql",
+      "expected": [
+        {
+          "field": "Episodes",
+          "value": "1"
+        },
+        {
+          "field": "Approved",
+          "value": "1"
+        },
+        {
+          "field": "FundingPlatform",
+          "value": "2"
+        },
+        {
+          "field": "LearnerRef",
+          "value": "LEVYNOTC01"
+        },
+        {
+          "field": "StartDate",
+          "value": "2026-10-01"
+        }
+      ]
+    },
+    {
+      "name": "Learning: the PUT changed the ref and nothing else that reaches Earnings on its own (so the on-programme PUT came from R1)",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-changes.sql",
+      "expected": [
+        {
+          "field": "Updates",
+          "value": "1"
+        },
+        {
+          "field": "LearnerRefChanges",
+          "value": "1"
+        },
+        {
+          "field": "OtherOnProgrammeChanges",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Earnings: not created (the grant came out empty)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings.sql",
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Payments: nothing sent",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "expected": [
+        {
+          "field": "PaymentsMessages",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}
