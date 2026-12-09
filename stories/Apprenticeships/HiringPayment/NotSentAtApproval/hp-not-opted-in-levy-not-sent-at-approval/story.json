@@ -1,0 +1,51 @@
+{
+  "name": "HP not opted in, levy employer: nothing sent to Payments at approval",
+  "description": "FLP-2281 AC1. Provider 10005080 must NOT be in the local EarningsOptedInProviders, so the learner is off the full calculation (SLD) and could earn only the hiring grant. 17-year-old Riley Shaw (DOB 2009-06-01), start 2026-10-01, expected end 2028-09-30, but a LEVY employer approves, so the learner doesn't qualify for the grant. Earnings stores the learner approved with no earnings at all. Before FLP-2281 approval sent Payments an empty grant-only message; now nothing is sent. The approval step waits 10s before the assertions, because a count of 0 would pass at once otherwise. Needs: Earnings on FLP-2281-Suppress-Empty-Earnings-Send-For-HP-ineligible-learners-with-opt-outs and EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 10000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Earnings: off the calculation (SLD), approved, no instalments and no hiring grant",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings.sql",
+      "waitMs": 15000,
+      "expected": [
+        { "field": "Episodes", "value": "1" },
+        { "field": "UsingEarnAndPayCalc", "value": "0" },
+        { "field": "FundingPlatform", "value": "2" },
+        { "field": "IsApproved", "value": "1" },
+        { "field": "Instalments", "value": "0" },
+        { "field": "HiringGrants", "value": "0" }
+      ]
+    },
+    {
+      "name": "Payments: nothing sent at approval",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "expected": [
+        { "field": "PaymentsMessages", "value": "0" }
+      ]
+    }
+  ]
+}

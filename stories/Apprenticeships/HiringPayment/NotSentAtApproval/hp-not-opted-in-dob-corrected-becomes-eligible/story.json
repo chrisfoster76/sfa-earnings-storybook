@@ -1,0 +1,98 @@
+{
+  "name": "HP not opted in: too old at approval (nothing sent), date of birth corrected, grant sent",
+  "description": "FLP-2281 AC4 (and AC1, by age). Provider 10005080 must NOT be in the local EarningsOptedInProviders, so the learner is off the full calculation (SLD) and could earn only the hiring grant. Avery Clarke, start 2026-10-01, expected end 2028-09-30, non-levy employer. SLD POSTs the draft with a wrong date of birth, 1996-06-01 (30 at the start, so outside 16-24), and the employer approves: Earnings stores the learner with no grant and, since FLP-2281, sends Payments nothing (checked mid-story, after a 10s wait). SLD's next PUT corrects the date of birth to 2009-06-01 (17 at the start). Learning reports the date of birth change, the outer API sends the on-programme PUT, Earnings recalculates the grant (£1,000 due 2026-12-29, 2627 period 5, and £1,000 due 2027-09-30, 2728 period 2) and reports a new version, and the outer API releases: Payments gets ONE message, grant only. Needs: Earnings on FLP-2281-Suppress-Empty-Earnings-Send-For-HP-ineligible-learners-with-opt-outs, the outer API's ApprenticeshipUpdateLearner on, and EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship (Date of Birth Wrong: 1996-06-01)",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 10000
+    },
+    {
+      "name": "Count Payments Messages Sent at Approval",
+      "type": "Sql",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "extract": {
+        "paymentsMessagesAtApproval": "PaymentsMessages"
+      }
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "03-get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      }
+    },
+    {
+      "name": "SLD Corrects the Date of Birth to 2009-06-01 (PUT)",
+      "verb": "PUT",
+      "route": "/providers/10005080/learning/{learnerKey}",
+      "payloadFile": "04-put-date-of-birth-corrected.json",
+      "extract": {},
+      "ignoreFailureStatus": true,
+      "captureStatusAs": "putStatusCode",
+      "delayMs": 5000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "AC1: nothing sent to Payments at approval",
+      "type": "Context",
+      "expected": [
+        { "field": "paymentsMessagesAtApproval", "value": "0" }
+      ]
+    },
+    {
+      "name": "The PUT succeeds",
+      "type": "Context",
+      "expected": [
+        { "field": "putStatusCode", "value": "202" }
+      ]
+    },
+    {
+      "name": "Earnings: off the calculation (SLD), approved, the hiring grant due 2026-12-29 and 2027-09-30",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings.sql",
+      "waitMs": 15000,
+      "expected": [
+        { "field": "Episodes", "value": "1" },
+        { "field": "UsingEarnAndPayCalc", "value": "0" },
+        { "field": "FundingPlatform", "value": "2" },
+        { "field": "IsApproved", "value": "1" },
+        { "field": "Instalments", "value": "0" },
+        { "field": "HiringGrants", "value": "2" },
+        { "field": "FirstGrantDue", "value": "2026-12-29" },
+        { "field": "SecondGrantDue", "value": "2027-09-30" }
+      ]
+    },
+    {
+      "name": "AC4: Payments gets one message, from the PUT, with the grant only",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "waitMs": 15000,
+      "expected": [
+        { "field": "PaymentsMessages", "value": "1" },
+        { "field": "PeriodsInLatestMessage", "value": "2" },
+        { "field": "HiringGrantPeriodsInLatestMessage", "value": "2627-5,2728-2" }
+      ]
+    }
+  ]
+}

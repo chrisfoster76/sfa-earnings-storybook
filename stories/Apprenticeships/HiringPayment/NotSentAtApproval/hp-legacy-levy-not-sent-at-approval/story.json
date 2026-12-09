@@ -1,0 +1,43 @@
+{
+  "name": "HP legacy approval, levy employer: nothing sent to Payments at approval",
+  "description": "FLP-2281, legacy learners (in scope: Chris, 2026-12-09). Commitments approves an apprenticeship that SLD never POSTed as a draft (the legacy route). 17-year-old Jordan Hale (DOB 2009-06-01), start 2026-10-01, expected end 2028-09-30, provider 10005077, but a LEVY employer, so the learner doesn't qualify for the hiring grant. Learning publishes ApprovedLearningCreatedEvent and Earnings stores the learner off the calculation (SLD), approved, with no earnings at all. Nothing is sent to Payments. NOTE: this also passed before FLP-2281. Learning always creates a legacy episode with an empty LearnerRef (AddLearningCommandHandler), and Earnings' Approve never releases without one. FLP-2281 makes it hold even if a legacy learner did carry a ref (covered by the Earnings acceptance test in LegacyApprenticeships.feature). The approval step waits 10s before the assertions, because a count of 0 would pass at once otherwise. Needs EventHub running with --env local.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment"
+  ],
+  "steps": [
+    {
+      "name": "Commitments Approves an Apprenticeship That Was Never a Draft (Levy Employer)",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "01-apprenticeship-created-event.json",
+      "delayMs": 10000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Earnings: off the calculation (SLD), approved, no instalments and no hiring grant",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings.sql",
+      "waitMs": 15000,
+      "expected": [
+        { "field": "Episodes", "value": "1" },
+        { "field": "UsingEarnAndPayCalc", "value": "0" },
+        { "field": "FundingPlatform", "value": "2" },
+        { "field": "IsApproved", "value": "1" },
+        { "field": "Instalments", "value": "0" },
+        { "field": "HiringGrants", "value": "0" }
+      ]
+    },
+    {
+      "name": "Payments: nothing sent at approval",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "payments-messages.sql",
+      "expected": [
+        { "field": "PaymentsMessages", "value": "0" }
+      ]
+    }
+  ]
+}
