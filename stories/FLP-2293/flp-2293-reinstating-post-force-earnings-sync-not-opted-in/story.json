@@ -71,12 +71,12 @@
   ],
   "assertions": [
     {
-      "name": "The forced reinstating POST succeeds (500 today)",
+      "name": "The forced reinstating POST succeeds with 202 Accepted (500 before the fix)",
       "type": "Context",
       "expected": [
         {
           "field": "reinstateStatusCode",
-          "value": "200"
+          "value": "202"
         }
       ]
     },

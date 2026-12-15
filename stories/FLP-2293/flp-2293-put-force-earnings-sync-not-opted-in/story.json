@@ -62,12 +62,12 @@
   ],
   "assertions": [
     {
-      "name": "The forced PUT succeeds (500 today)",
+      "name": "The forced PUT succeeds with 202 Accepted (500 before the fix)",
       "type": "Context",
       "expected": [
         {
           "field": "putStatusCode",
-          "value": "200"
+          "value": "202"
         }
       ]
     },

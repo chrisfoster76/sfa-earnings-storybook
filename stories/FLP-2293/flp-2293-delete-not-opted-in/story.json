@@ -43,12 +43,12 @@
   ],
   "assertions": [
     {
-      "name": "The DELETE succeeds (500 today)",
+      "name": "The DELETE succeeds with 204 No Content (500 before the fix)",
       "type": "Context",
       "expected": [
         {
           "field": "deleteStatusCode",
-          "value": "200"
+          "value": "204"
         }
       ]
     },
