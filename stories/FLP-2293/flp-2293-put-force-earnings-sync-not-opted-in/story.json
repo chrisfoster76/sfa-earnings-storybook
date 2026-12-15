@@ -1,0 +1,111 @@
+{
+  "name": "FLP-2293: Forced Earnings Sync PUT for a Learner Earnings Never Held",
+  "description": "FLP-2293, found while tracing. As the ticket's repro, but instead of a DELETE support sets ForceEarningsSync and SLD PUTs the learner unchanged. Learning reports only ForceEarningsSync, so the outer API skips the Earnings updates and calls release-earnings (All), which throws because Earnings has no learning, and the PUT returns 500. Desired: the PUT succeeds and nothing goes to Payments. Needs the ForceEarningsSync column in the local Learning DB. Provider 10005080 must not be in the local EarningsOptedInProviders. Written against the main-based branches: on 10.2 (FLP-2183) Earnings holds every learner, so the precondition assertion fails there for a learner created on 10.2. Asserts the desired behaviour, so it fails until FLP-2293 is fixed. Bus messages are asserted from EventHub's ReceivedEvents, so EventHub must be running locally.",
+  "wipeOnRun": true,
+  "tags": [
+    "FLP-2293"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship (provider 10005080, not opted in)",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "get-learner-key.sql",
+      "extract": {
+        "learnerKey": "LearnerKey"
+      },
+      "delayMs": 7000
+    },
+    {
+      "name": "Support Sets ForceEarningsSync",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "set-force-earnings-sync-on.sql",
+      "extract": {
+        "forceEarningsSync": "ForceEarningsSync"
+      }
+    },
+    {
+      "name": "SLD Resubmits the Learner Unchanged (forced sync)",
+      "verb": "PUT",
+      "route": "/providers/10005080/learning/{learnerKey}",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "ignoreFailureStatus": true,
+      "captureStatusAs": "putStatusCode"
+    },
+    {
+      "name": "Support Clears ForceEarningsSync (then wait so the 'nothing sent' check can't pass early)",
+      "type": "Sql",
+      "connectionName": "Learning",
+      "queryFile": "set-force-earnings-sync-off.sql",
+      "extract": {
+        "forceEarningsSync": "ForceEarningsSync"
+      },
+      "delayMs": 15000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "The forced PUT succeeds (500 today)",
+      "type": "Context",
+      "expected": [
+        {
+          "field": "putStatusCode",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "name": "Learning recorded the forced update",
+      "type": "SQL",
+      "connectionName": "Learning",
+      "queryFile": "learning-history.sql",
+      "expected": [
+        {
+          "field": "ForcedUpdates",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Earnings never held the learner (precondition of the bug, not opted in on main)",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings-learnings.sql",
+      "expected": [
+        {
+          "field": "Learnings",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "Nothing is sent to Payments (it was never sent anything for this learner)",
+      "type": "SQL",
+      "connectionName": "EventHub",
+      "queryFile": "eventhub-events.sql",
+      "expected": [
+        {
+          "field": "Releases",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}

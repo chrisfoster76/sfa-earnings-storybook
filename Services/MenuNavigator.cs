@@ -524,5 +524,5 @@ public class MenuNavigator
     }
 
     private static string ToDisplayName(string folderName) =>
-        string.Concat(folderName.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + c : c.ToString()));
+        string.Concat(folderName.Select((c, i) => i > 0 && char.IsUpper(c) && char.IsLower(folderName[i - 1]) ? " " + c : c.ToString()));
 }
