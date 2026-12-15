@@ -1,0 +1,66 @@
+{
+  "consumerReference": "testing",
+  "learner": {
+    "uln": 11111263,
+    "learnerRef": "FLP2280",
+    "firstname": "Casey",
+    "lastname": "Morgan",
+    "dob": "2009-06-01",
+    "email": "casey.morgan@test.com",
+    "hasEhcp": false
+  },
+  "delivery": {
+    "englishAndMaths": [
+      {
+        "course": "Maths",
+        "learnAimRef": "60269533",
+        "amount": 1000,
+        "startDate": "2026-10-01",
+        "endDate": "2027-07-31",
+        "completionDate": null,
+        "withdrawalDate": null,
+        "pauseDate": null,
+        "priorLearningPercentage": null,
+        "aimSequenceNumber": 2,
+        "learningSupport": [
+          {
+            "startDate": "2026-10-01",
+            "endDate": "2027-07-31"
+          }
+        ]
+      }
+    ],
+    "onProgramme": [
+      {
+        "standardCode": 21,
+        "learnAimRef": "ZPROG001",
+        "agreementId": "123",
+        "startDate": "2026-10-01",
+        "expectedEndDate": "2028-09-30",
+        "completionDate": null,
+        "withdrawalDate": null,
+        "pauseDate": null,
+        "learningSupport": [
+          {
+            "startDate": "2026-10-01",
+            "endDate": "2027-07-31"
+          }
+        ],
+        "care": {
+          "careleaver": false,
+          "employerConsent": false
+        },
+        "aimSequenceNumber": 1,
+        "costs": [
+          {
+            "trainingPrice": 6400,
+            "epaoPrice": 1600,
+            "fromDate": "2026-10-01"
+          }
+        ],
+        "percentageOfTrainingLeft": 100,
+        "isFlexiJob": false
+      }
+    ]
+  }
+}

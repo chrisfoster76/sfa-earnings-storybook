@@ -1,0 +1,46 @@
+{
+  "name": "Not opted in: no learning support stored, on-programme or E&M",
+  "description": "FLP-2280. Provider 10005080 must NOT be in the local EarningsOptedInProviders, so the learner is stored off the full calculation (SLD) and earns only the hiring grant. 17-year-old Casey Morgan (DOB 2009-06-01), start 2026-10-01, expected end 2028-09-30, with on-programme learning support and a Maths course (60269533) with learning support, both 2026-10-01 to 2027-07-31. A NON-LEVY employer approves, so the grant is still there. Before FLP-2280 Earnings stored one £0 learning support row a month for the on-programme aim and for the Maths course; now it stores none. The Maths course itself is still stored, without instalments. Needs: Earnings on FLP-2280-Empty-LSF-Earnings.",
+  "wipeOnRun": true,
+  "tags": [
+    "Hiring Payment"
+  ],
+  "steps": [
+    {
+      "name": "SLD Creates a Draft Apprenticeship with Learning Support and Maths",
+      "verb": "POST",
+      "route": "/providers/10005080/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Non-Levy Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Earnings: off the calculation (SLD), approved, grant only, no learning support on-programme or on Maths",
+      "type": "SQL",
+      "connectionName": "Earnings",
+      "queryFile": "earnings.sql",
+      "waitMs": 15000,
+      "expected": [
+        { "field": "Episodes", "value": "1" },
+        { "field": "UsingEarnAndPayCalc", "value": "0" },
+        { "field": "FundingPlatform", "value": "2" },
+        { "field": "IsApproved", "value": "1" },
+        { "field": "Instalments", "value": "0" },
+        { "field": "HiringGrants", "value": "2" },
+        { "field": "LearningSupport", "value": "0" },
+        { "field": "EnglishAndMathsCourses", "value": "1" },
+        { "field": "EnglishAndMathsInstalments", "value": "0" },
+        { "field": "EnglishAndMathsLearningSupport", "value": "0" }
+      ]
+    }
+  ]
+}
