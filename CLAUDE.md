@@ -33,35 +33,9 @@ A recent breaking change means Earnings only calculates for learners that meet a
 
 Template: `stories/Apprenticeships/ApprovalsIntegration/apprenticeship-approvals-start-date-change-auto-approved`.
 
-### Progress — `Apprenticeships/BreakInLearning` group (9 stories)
+### `Apprenticeships/BreakInLearning` group (9 stories): migrated 2026-12-18
 
-- [x] `apprenticeship-break-in-learning`: converted; `achievementDate` added; all 4 assertions pass (2026-12-18).
-- [x] `apprenticeship-bil-completion-after-qp`: migrated, passes (2026-12-18)
-- [ ] `apprenticeship-bil-completion-before-qp`
-- [ ] `apprenticeship-bil-pause-after-qp`
-- [ ] `apprenticeship-bil-pause-before-qp`
-- [ ] `apprenticeship-bil-price-change`
-- [x] `apprenticeship-bil-withdrawal-30d`: migrated, passes (2026-12-18)
-- [x] `apprenticeship-bil-withdrawal-7d`: migrated, passes (2026-12-18)
-- [ ] `apprenticeship-bil-withdrawal-after-qp`
-
-### Resume here: the missing Completion instalment
-
-**Resolved 2026-12-18:** `achievementDate` set equal to `completionDate` (Chris's decision) and added to `04-put-break-and-completion.json`; the £8000 puzzle is explained in STALE-STORIES-PLAN.md (1A). Passes 2026-12-18. The history below is kept for reference.
-
-What the DB showed after the run:
-- 12 × £266.67 Regular in 2627, 6 × £266.67 Regular in 2728 (periods 4–9), and 1 × £1,600 Balancing in 2728 period 10.
-- **No Completion row.**
-- The episode has `CompletionDate` 2028-05-01 and `AchievementDate` NULL.
-
-Cause: the completion instalment is now generated from **`AchievementDate`**, not `CompletionDate` (`das-funding-apprenticeship-earnings` `ApprenticeshipEpisode.cs:98`, introduced in FLP-1377). The PUT payload has no `achievementDate`. SLD sends it per `onProgramme` item; see `stories/Apprenticeships/apprenticeship-completion-with-achievement/payloads/03-put-completion-with-achievement.json` (`"achievementDate": "2027-09-15"`).
-
-Puzzle: the "Total £8000" assertion reportedly passed, but the rows above add up to £6,400 (3,200 + 1,600 + 1,600). Check this when resuming; maybe that assertion also failed and only #3 was reported.
-
-Next steps:
-1. Decide what achievement date to add to the post-break item of `04-put-break-and-completion.json` (probably on or after the 2028-05-01 completion), and which period the Completion assertion should then expect.
-2. Re-run, then roll the pattern out to the other 8.
-3. Expect the same `achievementDate` gap in `apprenticeship-bil-completion-after-qp` (asserts Completion £3000 in period 12) and in `apprenticeship-bil-price-change`.
+All 9 are on the draft route and run. Completion PUTs set `achievementDate` equal to `completionDate`, because the completion payment comes from `AchievementDate` (`ApprenticeshipEpisode.CalculateOnProgramme`, FLP-1377). The stories with assertions pass. `apprenticeship-bil-price-change`'s price change now goes to Approvals (the stub answers pending), so the episode is flagged `FurtherApprovalNeeded`; its description says so. Details in STALE-STORIES-PLAN.md (1A, 1B, phase 3).
 
 ### `Apprenticeships/QualifyingPeriods` group (14 stories): migrated 2026-12-18
 
@@ -76,17 +50,8 @@ All 14 migrated with `scripts/stale-stories/migrate_legacy_story.py` and run; th
 - The draft POST mirrors the original plan: 2030-04-01 to 2032-03-31, £6,400 + £1,600.
 - **New 2026-11-05: `apprenticeship-incentive-short-expected-duration` ("Eligible despite short expected duration").** A copy of "Eligibile" with the expected end date moved to 2031-01-31 (10 months). It asserts the funding rules (para 109, "still undertaking"), not the code: it's **expected to fail on the two 365-day assertions** until Earnings stops using the planned end date as a fallback (see `projects/earnings/tickets/upcoming/hiring-payment.md`, open questions). It contradicts the "90 / 365 day Expected end date eligibility" stories, which assert the current behaviour.
 
-### Other issues spotted (fix while migrating)
+### Other migrated stories (phase 3, 2026-12-18)
 
-- **`apprenticeship-bil-withdrawal-7d`:**
-  - Its description says it's a 2-year apprenticeship starting 2025-08-01, but the payloads are 1-year, starting 2024-10-01, £15k. Fix the description.
-  - The assertion is malformed: `"expected": "4"` instead of a `[{field, value}]` array, and `count-1k-instalments.sql` has no `[Count]` alias.
-- **`apprenticeship-bil-price-change`:**
-  - The price change on return may now be sent to Approvals (`FurtherApprovalService` in das-apim-endpoints), which could withhold payments.
-  - It has completion/balancing SQL files but no assertions. Decide what to do once it's migrated.
-- No assertions at all in completion-before-qp, pause-after-qp, pause-before-qp or withdrawal-after-qp. Migrate them anyway; only add assertions if the user asks.
-- Assumes 10005077 is in the local `EarningsOptedInProviders` (the shared config template has an empty list).
+`apprenticeship-pause-to-withdrawal`, `apprenticeship-reinstatement-enm-ls`, `apprenticeship-completion-with-achievement` (now two PUTs: completion with no achievement date, then the achievement date) and `Combination/duplicate-english-and-maths`. Thirteen other legacy-created stories with no assertions were deleted as covered elsewhere (list in STALE-STORIES-PLAN.md, phase 3).
 
-### Scope beyond this group
-
-After BreakInLearning, look at the other stories that start with a legacy `ApprenticeshipCreatedEvent` and then assert on Earnings.
+Assumes 10005077 is in the local `EarningsOptedInProviders` (the shared config template has an empty list).

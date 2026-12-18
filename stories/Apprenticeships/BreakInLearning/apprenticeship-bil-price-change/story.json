@@ -1,21 +1,29 @@
 {
   "name": "App. BiL + Price Change on Return (before QP)",
   "subGroup": "Return from a Break In Learning",
-  "description": "Creates a 2-year apprenticeship (2026-08-01 to 2028-07-31, £20,000). One year in — having earned half the on-programme payments (less the completion) — the learner goes on a break in learning (pause 2027-07-31, resume 2027-11-01). On return, the price is changed to £5,000. The learner completes 7 days after resuming (2027-11-08), which is below the 42-day qualifying period — post-break earnings should not be generated.",
+  "description": "SLD POSTs a draft 2-year apprenticeship (2026-08-01 to 2028-07-31, £20,000) and the employer approves it. One year in — having earned half the on-programme payments (less the completion) — the learner goes on a break in learning (pause 2027-07-31, resume 2027-11-01). On return, the price is changed to £5,000. The learner completes 7 days after resuming (2027-11-08), which is below the 42-day qualifying period — post-break earnings should not be generated. The price change also goes to Approvals; the local stub answers any price-only change pending, so Learning and Earnings flag the episode FurtherApprovalNeeded and payments are withheld. Result: 12 × £666.67 before the break, no on-programme earnings after it, and a £1,000 completion payment (20% of £5,000) in AY 2728 period 4.",
   "wipeOnRun": true,
   "steps": [
     {
-      "name": "Commitments Approves an Apprenticeship",
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
       "type": "Event",
       "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
-      "payloadFile": "01-apprenticeship-created-event.json",
+      "payloadFile": "02-apprenticeship-created-event.json",
       "delayMs": 3000
     },
     {
       "name": "Get Learner Key",
       "type": "Sql",
       "connectionName": "Learning",
-      "queryFile": "02-get-learner-key.sql",
+      "queryFile": "03-get-learner-key.sql",
       "extract": {
         "learnerKey": "LearnerKey"
       }
@@ -24,7 +32,7 @@
       "name": "SLD Submits Break In Learning, Price Change, and Completion",
       "verb": "PUT",
       "route": "/providers/10005077/learning/{learnerKey}",
-      "payloadFile": "03-put-break-price-change-and-completion.json",
+      "payloadFile": "04-put-break-price-change-and-completion.json",
       "extract": {}
     }
   ]

@@ -8,12 +8,13 @@ Claude edits the stories and Chris runs them (see [CLAUDE.md](CLAUDE.md)). Work 
 
 ## Resume here (2026-12-18)
 
-Phases 1 and 2 are done. **Next: phase 3**, culling or migrating the 23 legacy-created stories with no assertions (list and approach below). Chris wants to **cull any story that isn't needed or is covered elsewhere**, and migrate only the ones that still earn their place.
+Phases 1–3 are done. **Next: phase 4** (small fixes). Stories with `Wait` steps can be run from Claude's shell by copying them to the scratchpad, stripping the `Wait` steps and using `dotnet run --no-build -- path <folder>`.
 
 Working rules agreed in the 2026-12-18 session:
 - Claude may run stories from the command line for this work (`dotnet run --no-build -- <story-id>`). Build first (`dotnet build -v q`); a stale `bin` once gave Chris a false failure.
 - Log Trawler (http://localhost:5070, `GET /api/records?apps=learnerdata-outer&limit=200`) has the apps' logs when they were started with it running. It found today's 500, which was the das-commitments-stubs server on :3999 not running.
-- No git writes. Nothing from 2026-12-18 is committed, in the storybook or in `projects/earnings`. The four PROD deletions and the one payload rename are staged with `git mv`/`git rm`.
+- No git writes. Nothing from 2026-12-18 is committed, in the storybook or in `projects/earnings`. The PROD and phase-3 deletions are staged with `git rm`.
+- `dotnet run --no-build` reads the stories copied into `bin`, so rebuild after every story edit.
 - Deleting stories: propose first; Chris confirms which go.
 
 ---
@@ -98,25 +99,37 @@ Changing any config row needs Chris's yes for that specific change (Azurite Expl
 - [x] Restarted and re-run 2026-12-18 (the first attempt 500'd because the das-commitments-stubs server on :3999 wasn't running). Assertions 1–6 pass; 7–11 fail exactly as FLP-2247 predicts: Learning stays `FundingPlatform` 2 (set on the first POST, dated 2026-07-20) while Earnings has DAS, so the price change isn't sent to Approvals, nothing needs further approval or is withheld, and Earnings releases at £9,000. The bug now reproduces again; it couldn't while the opt-in date was 2025-08-01.
 - Note: stories starting before 2026-08-01 on the draft route no longer count as paid by DAS. The check found only the real-ULN E&M Drafts stories and MOTesting stories like that, and none of them assert on Earnings, so nothing else should change.
 
-### Phase 3: stories that run but no longer test anything (23 left): next
+### Phase 3: legacy-created stories with no assertions (23): done 2026-12-18
 
-These are created through the legacy approval event and have no assertions, so their steps succeed but nothing is calculated: a legacy-created learner is held off the calc (`UsingEarnAndPayCalc` 0).
+Each story was checked against the draft-route stories and the acceptance tests (Earnings, Learning, outer API, system). Chris agreed the table on 2026-12-18.
 
-**Approach:**
-1. For each story, read its description and payloads to see what it was meant to show.
-2. Look for a draft-route story (or acceptance test) that already shows the same thing. Likely places: `Drafts/`, `HiringPayment/`, `ApprovalsIntegration/`, `ForceEarningsSync/`, `EnglishAndMaths/`, `NoCosts/`, `IncentiveEligibility/`, the migrated `QualifyingPeriods/` and `BreakInLearning/`.
-3. Propose to Chris, in one table: **delete** (covered elsewhere: name the covering story) or **migrate** (still unique: say what it shows). Don't delete anything until Chris agrees.
-4. Delete the agreed ones (`git rm -r`) and remove them from the docs (`projects/earnings/utilities/earnings-storybook.md` folder list; grep both repos for the story id).
-5. Migrate the keepers with `scripts/stale-stories/migrate_legacy_story.py` (`--achievement` if the PUT completes), fix the description, then run them. Add assertions only if Chris asks.
-6. Re-run the checker (`scripts/stale-stories/`) to confirm none are left legacy-first.
+**Deleted (13), covered elsewhere:**
+- `apprenticeship`: `Drafts/apprenticeship-draft-post` (and `-ay2627`).
+- `-age-change`: Earnings `AgeAtStartChanged.feature`, Learning `DateOfBirth.feature`, `hp-aged-*`, `hp-not-opted-in-dob-corrected-becomes-eligible`.
+- `-completion`: merged into `-completion-with-achievement`.
+- `-deletion`: `Drafts/apprenticeship-draft-post-approve-then-delete`.
+- `-deletion-enm-ls`: the same, plus Earnings `RemoveLearnerPaymentsIntegration.feature`.
+- `-enm-completion`: `apprenticeship-enm-balancing-on-census-date`, Earnings `UpdateEnglishAndMaths/CompletionDate.feature`.
+- `-enm-pause`: Earnings `UpdateEnglishAndMaths/BreakInLearning.feature`, system `MathsAndEnglish/BreakInLearning*.feature`.
+- `-enm-withdrawal`: `EnglishAndMaths/apprenticeship-enm-ls-withdrawal-reversal`, Earnings `UpdateEnglishAndMaths/Withdrawal.feature`.
+- `-future-start`, `-two-learners`: system `Fm36.feature` ("Do not retrieve Fm36 data for future starts").
+- `-learning-support`: `apprenticeship-enm-ls-withdrawal-reversal`, outer API `Fm36/LearningSupport.feature`, Earnings `LearningSupportPayments.feature`.
+- `-reinstatement`, `-reinstatement-withdrawn`: `ForceEarningsSync/...-reinstatement`, `gap-apprenticeship-reinstating-post-not-released-to-payments`, `ApprovalsIntegration/...reinstatement-start-date-*`, `Drafts/apprenticeship-draft-post-withdrawn`.
 
-**The 23:**
-- **Apprenticeships root (16):** `apprenticeship`, `-age-change`, `-completion`, `-completion-with-achievement`, `-deletion`, `-deletion-enm-ls`, `-enm-completion`, `-enm-pause`, `-enm-withdrawal`, `-future-start`, `-learning-support`, `-pause-to-withdrawal`, `-reinstatement`, `-reinstatement-enm-ls`, `-reinstatement-withdrawn`, `-two-learners`
-- **BreakInLearning (5):** `bil-completion-before-qp`, `bil-pause-after-qp`, `bil-pause-before-qp`, `bil-price-change` (CLAUDE.md notes its price change on return may now go to Approvals and be withheld; it has completion/balancing SQL files but no assertions), `bil-withdrawal-after-qp`
-- **Others (2):** `Progression/apprenticeship-progression-put`, `Combination/duplicate-english-and-maths`
-- ~~QualifyingPeriods (6)~~: migrated with 1C.
+Their rows were removed from `projects/earnings/testing/SHORT-COURSE-STORYBOOK.md`; nothing else referred to them.
 
-Not in scope: legacy-created stories that use a legacy learner on purpose (the `Drafts/` legacy priors, `Repeats/apprenticeship-legacy-repeat-different-employers`, the `HiringPayment/` legacy stories). Those assert on Learning or on the legacy footprint and are fine.
+**Migrated (9)** with `migrate_legacy_story.py`, descriptions rewritten:
+- [x] `bil-completion-before-qp` (`--achievement`), `bil-pause-after-qp`, `bil-pause-before-qp`, `bil-withdrawal-after-qp`: run OK.
+- [x] `bil-price-change` (`--achievement`): runs OK. The price change now goes to Approvals; the stub answers pending, so `FurtherApprovalNeeded` is 1 in both services. Earnings: 12 × £666.67 before the break, nothing after it, £1,000 completion (20% of £5,000) in 2728 period 4, total £9,000. No assertions added.
+- [x] `apprenticeship-completion-with-achievement`: now two PUTs, completion with no achievement date (`04-put-completion-no-achievement.json`), then the achievement date 2028-09-15 (`05-put-achievement.json`); name "Completion, then Achievement Date". Runs OK; final state on the calc, £8,000, balancing in 2728 period 12, completion in 2829 period 2.
+- [x] `Combination/duplicate-english-and-maths`: runs OK. Also fixed: it extracted a LearningKey for the `/learning/{key}` route, which now takes a LearnerKey (query renamed `03-get-learner-key.sql`), and both payloads lacked `learnerRef` (POST and PUT 400'd).
+- [x] `apprenticeship-pause-to-withdrawal`, `apprenticeship-reinstatement-enm-ls`: run OK 2026-12-18 from scratchpad copies with the `Wait` steps stripped (`dotnet run --no-build -- path <folder>`; `Wait` uses `Console.ReadKey`, which fails without a console). After the reinstatement, Earnings has the learner on the calc with 24 on-programme instalments (£6,400), 8 × £150 learning support (on-programme only, as in the payload) and 24 E&M instalments (£1,000).
+
+**Left as is (1):** `Progression/apprenticeship-progression-put` is legacy on purpose: it tests Learning's FLP-2037 check (don't resend an approved item to Approvals), not Earnings. Now under "Not in scope" below.
+
+Checker re-run: no issues; the only legacy-first stories left are the ones below plus `apprenticeship-progression-put`.
+
+Not in scope: legacy-created stories that use a legacy learner on purpose (the `Drafts/` legacy priors, `Repeats/apprenticeship-legacy-repeat-different-employers`, the `HiringPayment/` legacy stories, `Progression/apprenticeship-progression-put`). Those assert on Learning or on the legacy footprint and are fine.
 
 ### Phase 4: small fixes
 

@@ -1,21 +1,29 @@
 {
   "name": "Apprenticeship — E&M + Learning Support, Deletion & Reinstatement",
   "subGroup": "English & Maths",
-  "description": "Creates an apprenticeship, PUTs English & Maths and Learning Support, removes it via DELETE, then reinstates it via POST including E&M and Learning Support",
+  "description": "SLD POSTs a draft apprenticeship, the employer approves it, then SLD PUTs English & Maths and Learning Support, removes it via DELETE, then reinstates it via POST including E&M and Learning Support",
   "wipeOnRun": true,
   "steps": [
     {
-      "name": "Commitments Approves an Apprenticeship",
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
       "type": "Event",
       "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
-      "payloadFile": "01-apprenticeship-created-event.json",
+      "payloadFile": "02-apprenticeship-created-event.json",
       "delayMs": 3000
     },
     {
       "name": "Get Learner Key",
       "type": "Sql",
       "connectionName": "Learning",
-      "queryFile": "02-get-learner-key.sql",
+      "queryFile": "03-get-learner-key.sql",
       "extract": {
         "learnerKey": "LearnerKey"
       }
@@ -24,7 +32,7 @@
       "name": "SLD Submits English & Maths and Learning Support",
       "verb": "PUT",
       "route": "/providers/10005077/learning/{learnerKey}",
-      "payloadFile": "03-put-enm-ls.json",
+      "payloadFile": "04-put-enm-ls.json",
       "extract": {}
     },
     {
@@ -45,7 +53,7 @@
       "name": "SLD Reinstates the Apprenticeship with E&M and Learning Support",
       "verb": "POST",
       "route": "/providers/10005077/learners",
-      "payloadFile": "03-put-enm-ls.json",
+      "payloadFile": "04-put-enm-ls.json",
       "extract": {}
     }
   ]

@@ -1,21 +1,29 @@
 {
   "name": "App. BiL Completion before QP",
   "subGroup": "Return from a Break In Learning",
-  "description": "Creates a 1-year apprenticeship (2026-10-01 to 2027-09-30), then PUTs an update with a break in learning (pause 2027-02-01, resume 2027-05-31). Learner completes 12 days after resuming (2027-06-12), which is below the 42-day qualifying period.",
+  "description": "SLD POSTs a draft 1-year apprenticeship (2026-10-01 to 2027-09-30), the employer approves it, then SLD PUTs an update with a break in learning (pause 2027-02-01, resume 2027-05-31). Learner completes 12 days after resuming (2027-06-12), which is below the 42-day qualifying period.",
   "wipeOnRun": true,
   "steps": [
     {
-      "name": "Commitments Approves an Apprenticeship",
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
       "type": "Event",
       "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
-      "payloadFile": "01-apprenticeship-created-event.json",
+      "payloadFile": "02-apprenticeship-created-event.json",
       "delayMs": 3000
     },
     {
       "name": "Get Learner Key",
       "type": "Sql",
       "connectionName": "Learning",
-      "queryFile": "02-get-learner-key.sql",
+      "queryFile": "03-get-learner-key.sql",
       "extract": {
         "learnerKey": "LearnerKey"
       }
@@ -24,7 +32,7 @@
       "name": "SLD Submits Break In Learning and Completion",
       "verb": "PUT",
       "route": "/providers/10005077/learning/{learnerKey}",
-      "payloadFile": "03-put-break-and-completion.json",
+      "payloadFile": "04-put-break-and-completion.json",
       "extract": {}
     }
   ]

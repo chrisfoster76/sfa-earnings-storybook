@@ -1,30 +1,38 @@
 {
   "name": "Duplicate English and Maths",
   "subGroup": "English & Maths",
-  "description": "Creates an apprenticeship via event, then PUTs two English and Maths items that are identical except for AimSequenceNumber",
+  "description": "SLD POSTs a draft apprenticeship, the employer approves it, then SLD PUTs two English and Maths items that are identical except for AimSequenceNumber.",
   "wipeOnRun": true,
   "steps": [
     {
-      "name": "Commitments Approves an Apprenticeship",
-      "type": "Event",
-      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
-      "payloadFile": "01-apprenticeship-created-event.json",
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
       "delayMs": 3000
     },
     {
-      "name": "Get Learning Key",
+      "name": "Employer Approves the Draft Apprenticeship",
+      "type": "Event",
+      "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
+      "payloadFile": "02-apprenticeship-created-event.json",
+      "delayMs": 3000
+    },
+    {
+      "name": "Get Learner Key",
       "type": "Sql",
       "connectionName": "Learning",
-      "queryFile": "02-get-learning-key.sql",
+      "queryFile": "03-get-learner-key.sql",
       "extract": {
-        "learningKey": "LearningKey"
+        "learnerKey": "LearnerKey"
       }
     },
     {
       "name": "SLD Updates Learner with Duplicate English and Maths",
       "verb": "PUT",
-      "route": "/providers/10005077/learning/{learningKey}",
-      "payloadFile": "03-put-duplicate-english-and-maths.json",
+      "route": "/providers/10005077/learning/{learnerKey}",
+      "payloadFile": "04-put-duplicate-english-and-maths.json",
       "extract": {}
     }
   ]
