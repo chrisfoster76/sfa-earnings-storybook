@@ -1,5 +1,5 @@
 {
-  "name": "Apprenticeship — Draft POST with English & Maths then Approve (2627 AY)",
+  "name": "Apprenticeship â€” Draft POST with English & Maths then Approve (2627 AY)",
   "description": "POSTs a draft apprenticeship with an English & Maths course, all dates after 01-Aug-2026 (2627 AY), then fires ApprenticeshipCreatedEvent to approve it. No assertions.",
   "wipeOnRun": true,
   "tags": [

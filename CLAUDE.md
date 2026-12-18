@@ -4,7 +4,7 @@ See `C:\code\sfa\projects\earnings\utilities\earnings-storybook.md` for the stor
 
 ---
 
-**Active plan: [STALE-STORIES-PLAN.md](STALE-STORIES-PLAN.md)** (2026-12-18) covers the stale stories found by a check of the whole storybook, including the migration below. Start there.
+**Done 2026-12-18:** a check of every story found the stale ones; all legacy-created stories are now migrated (below) or deleted, except those that use a legacy learner on purpose.
 
 ---
 
@@ -35,13 +35,16 @@ Template: `stories/Apprenticeships/ApprovalsIntegration/apprenticeship-approvals
 
 ### `Apprenticeships/BreakInLearning` group (9 stories): migrated 2026-12-18
 
-All 9 are on the draft route and run. Completion PUTs set `achievementDate` equal to `completionDate`, because the completion payment comes from `AchievementDate` (`ApprenticeshipEpisode.CalculateOnProgramme`, FLP-1377). The stories with assertions pass. `apprenticeship-bil-price-change`'s price change now goes to Approvals (the stub answers pending), so the episode is flagged `FurtherApprovalNeeded`; its description says so. Details in STALE-STORIES-PLAN.md (1A, 1B, phase 3).
+All 9 are on the draft route and run. Completion PUTs set `achievementDate` equal to `completionDate`, because the completion payment comes from `AchievementDate` (`ApprenticeshipEpisode.CalculateOnProgramme`, FLP-1377). The stories with assertions pass. `apprenticeship-bil-price-change`'s price change now goes to Approvals (the stub answers pending), so the episode is flagged `FurtherApprovalNeeded`; its description says so.
 
 ### `Apprenticeships/QualifyingPeriods` group (14 stories): migrated 2026-12-18
 
-All 14 migrated with `scripts/stale-stories/migrate_legacy_story.py` and run; the 8 with assertions pass. Details in STALE-STORIES-PLAN.md (1C).
+All 14 migrated with `scripts/stale-stories/migrate_legacy_story.py` and run; the 8 with assertions pass.
 
-### `Apprenticeships/IncentiveEligibility` group (11 stories): converted 2026-11-05, not yet run
+### `Apprenticeships/IncentiveEligibility` group (12 stories): converted 2026-11-05, run 2026-12-18
+
+All 12 run; every assertion passes except the two 365-day ones in `apprenticeship-incentive-short-expected-duration`, which fail as intended (see below).
+
 
 - The same pattern, applied by script.
 - The original start was 2026-04-01. Every date moved **+4 years** (start 2030-04-01, DOB 2012-01-01), because +4 is the only shift that keeps the leap-year pattern; 2028-02-29 falls inside the 365-day BiL post-break window.
@@ -52,6 +55,16 @@ All 14 migrated with `scripts/stale-stories/migrate_legacy_story.py` and run; th
 
 ### Other migrated stories (phase 3, 2026-12-18)
 
-`apprenticeship-pause-to-withdrawal`, `apprenticeship-reinstatement-enm-ls`, `apprenticeship-completion-with-achievement` (now two PUTs: completion with no achievement date, then the achievement date) and `Combination/duplicate-english-and-maths`. Thirteen other legacy-created stories with no assertions were deleted as covered elsewhere (list in STALE-STORIES-PLAN.md, phase 3).
+`apprenticeship-pause-to-withdrawal`, `apprenticeship-reinstatement-enm-ls`, `apprenticeship-completion-with-achievement` (now two PUTs: completion with no achievement date, then the achievement date) and `Combination/duplicate-english-and-maths`. Thirteen other legacy-created stories with no assertions were deleted as covered elsewhere:
+- `apprenticeship`: `Drafts/apprenticeship-draft-post`.
+- `-age-change`: Earnings `AgeAtStartChanged.feature`, Learning `DateOfBirth.feature`, `hp-aged-*`.
+- `-completion`: merged into `-completion-with-achievement`.
+- `-deletion`, `-deletion-enm-ls`: `Drafts/apprenticeship-draft-post-approve-then-delete`, Earnings `RemoveLearnerPaymentsIntegration.feature`.
+- `-enm-completion`, `-enm-pause`, `-enm-withdrawal`: `apprenticeship-enm-balancing-on-census-date`, `EnglishAndMaths/apprenticeship-enm-ls-withdrawal-reversal`, Earnings `UpdateEnglishAndMaths/*.feature`, system `MathsAndEnglish/BreakInLearning*.feature`.
+- `-future-start`, `-two-learners`: system `Fm36.feature` (future starts).
+- `-learning-support`: `apprenticeship-enm-ls-withdrawal-reversal`, outer API `Fm36/LearningSupport.feature`.
+- `-reinstatement`, `-reinstatement-withdrawn`: `ForceEarningsSync/...-reinstatement`, `gap-apprenticeship-reinstating-post-not-released-to-payments`, `ApprovalsIntegration/...reinstatement-*`.
+
+`Progression/apprenticeship-progression-put` stays legacy on purpose (it tests Learning's FLP-2037 Approvals dedup, not Earnings).
 
 Assumes 10005077 is in the local `EarningsOptedInProviders` (the shared config template has an empty list).

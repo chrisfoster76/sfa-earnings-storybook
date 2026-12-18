@@ -1,6 +1,6 @@
 # Stale story scripts
 
-Written 2026-12-18 for [STALE-STORIES-PLAN.md](../../STALE-STORIES-PLAN.md). Run them from anywhere with Python 3; none of them run a story.
+Written 2026-12-18 for the stale-stories clean-up (see the storybook's CLAUDE.md). Run them from anywhere with Python 3; none of them run a story.
 
 ## Check every story without running it
 

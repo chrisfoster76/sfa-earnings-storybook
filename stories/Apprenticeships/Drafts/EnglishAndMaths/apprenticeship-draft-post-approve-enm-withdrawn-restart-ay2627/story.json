@@ -1,5 +1,5 @@
 {
-  "name": "Apprenticeship — Draft POST with English & Maths withdrawn then restarted, then Approve (2627 AY)",
+  "name": "Apprenticeship â€” Draft POST with English & Maths withdrawn then restarted, then Approve (2627 AY)",
   "description": "POSTs a draft apprenticeship with an English & Maths course withdrawn on 2026-11-01 (started 2026-09-01) and a second E&M element for the same course starting 2027-01-04, then fires ApprenticeshipCreatedEvent to approve it. All dates after 01-Aug-2026 (2627 AY). No assertions.",
   "wipeOnRun": true,
   "tags": [
