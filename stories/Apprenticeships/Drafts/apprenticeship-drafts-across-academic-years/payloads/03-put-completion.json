@@ -6,6 +6,7 @@
     "firstname": "Jamie",
     "lastname": "Carter",
     "dob": "2001-01-01",
+    "email": "jamie.carter@test.com",
     "hasEhcp": false
   },
   "delivery": {
@@ -32,7 +33,9 @@
             "epaoPrice": 1600,
             "fromDate": "2026-09-01"
           }
-        ]
+        ],
+        "percentageOfTrainingLeft": 100,
+        "isFlexiJob": false
       }
     ]
   }
