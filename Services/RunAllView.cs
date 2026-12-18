@@ -32,7 +32,7 @@ public static class RunAllView
         Console.ResetColor();
 
         int passCount = 0, failCount = 0;
-        var wipeFailures = new List<(string Story, string Message)>();
+        var notRun = new List<(string Story, string Reason)>();
 
         for (int i = 0; i < runnable.Count; i++)
         {
@@ -43,18 +43,24 @@ public static class RunAllView
             Console.Write(PendingRow(entry));
             Console.ResetColor();
 
+            // Checked before the wipe, so a story that can't run leaves the databases alone
+            var eventHubProblem = await runner.CheckEventHubAsync(entry.Story);
+
             // Wipe silently before each story
-            var savedOut = Console.Out;
-            Console.SetOut(TextWriter.Null);
-            WipeResult wipe;
-            try   { wipe = await wiper.WipeAllAsync(); }
-            finally { Console.SetOut(savedOut); }
+            WipeResult? wipe = null;
+            if (eventHubProblem is null)
+            {
+                var savedOut = Console.Out;
+                Console.SetOut(TextWriter.Null);
+                try   { wipe = await wiper.WipeAllAsync(); }
+                finally { Console.SetOut(savedOut); }
+            }
 
             // Run story, suppressing all step-level output
             StoryRunResult result;
-            if (!wipe.Succeeded)
+            if (eventHubProblem is not null || !wipe!.Succeeded)
             {
-                wipeFailures.Add((entry.Story.Name, wipe.Summary));
+                notRun.Add((entry.Story.Name, eventHubProblem ?? $"Database wipe failed: {wipe!.Summary}"));
                 result = new StoryRunResult(false, 0, entry.Story.Assertions.Count, TimeSpan.Zero);
             }
             else
@@ -103,12 +109,12 @@ public static class RunAllView
 
         Console.ResetColor();
 
-        if (wipeFailures.Count > 0)
+        if (notRun.Count > 0)
         {
             Console.ForegroundColor = ConsoleColor.Red;
-            Console.WriteLine($"  {wipeFailures.Count} stories not run — database wipe failed:");
-            foreach (var (story, message) in wipeFailures.DistinctBy(f => f.Message).Take(1))
-                Console.WriteLine($"    {message}");
+            Console.WriteLine($"  {notRun.Count} stories not run:");
+            foreach (var reason in notRun.Select(n => n.Reason).Distinct())
+                Console.WriteLine($"    {reason}");
             Console.ResetColor();
         }
 

@@ -4,8 +4,7 @@ public class AppConfig
 {
     public string BaseUrl { get; set; } = "https://localhost:7091";
     public Verbosity Verbosity { get; set; } = Verbosity.Normal;
-    public string? ServiceBusNamespace { get; set; }
-    // EventHub's local API, checked before running a story that asserts against the EventHub connection
+    // Event Hub's local API: Event steps publish through it, and it must be listening to local before such a story runs
     public string EventHubUrl { get; set; } = "http://localhost:5200";
     public Dictionary<string, string> Connections { get; set; } = [];
     public List<DatabaseWipeConfig> DatabaseWipes { get; set; } = [];

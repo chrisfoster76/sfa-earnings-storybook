@@ -2,7 +2,6 @@ using LearnerDataStorybook.Models;
 using LearnerDataStorybook.Services;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
-using NServiceBus;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
@@ -21,14 +20,7 @@ var appConfig = config.Get<AppConfig>() ?? new AppConfig();
 var loader = new StoryLoader();
 var wiper = new DatabaseWiper(appConfig);
 
-IEndpointInstance? endpointInstance = null;
-if (!string.IsNullOrWhiteSpace(appConfig.ServiceBusNamespace))
-{
-    Console.WriteLine("  Connecting to Service Bus...");
-    endpointInstance = await NServiceBusService.CreateEndpointAsync(appConfig.ServiceBusNamespace);
-}
-
-var runner = new StoryRunner(appConfig, endpointInstance);
+var runner = new StoryRunner(appConfig);
 
 if (args.Length > 0)
 {
@@ -44,7 +36,6 @@ if (args.Length > 0)
             File.Delete(contextFile);
             Console.WriteLine("  Adhoc context cleared.");
         }
-        await StopEndpointAsync();
         return wipeResult.Succeeded ? ExitPassed : ExitCouldNotRun;
     }
 
@@ -53,7 +44,6 @@ if (args.Length > 0)
         if (args.Length < 2)
         {
             Console.WriteLine("Usage: dotnet run -- adhoc <filename>");
-            await StopEndpointAsync();
             return ExitCouldNotRun;
         }
 
@@ -64,7 +54,6 @@ if (args.Length > 0)
         if (!File.Exists(adhocFile))
         {
             Console.WriteLine($"Adhoc file not found: {adhocFile}");
-            await StopEndpointAsync();
             return ExitCouldNotRun;
         }
 
@@ -83,7 +72,6 @@ if (args.Length > 0)
         Directory.CreateDirectory(adhocFolder);
         await File.WriteAllTextAsync(contextFile, JsonConvert.SerializeObject(context, Formatting.Indented));
 
-        await StopEndpointAsync();
         return adhocSucceeded ? ExitPassed : ExitFailed;
     }
 
@@ -93,7 +81,6 @@ if (args.Length > 0)
         if (args.Length < 2 || !File.Exists(Path.Combine(args[1], "story.json")))
         {
             Console.WriteLine("Usage: dotnet run -- path <folder containing story.json>");
-            await StopEndpointAsync();
             return ExitCouldNotRun;
         }
 
@@ -107,12 +94,19 @@ if (args.Length > 0)
         {
             Console.WriteLine($"No story found with id '{args[0]}'.");
             Console.WriteLine($"Available ids: {string.Join(", ", allStories.Select(s => s.Id))}");
-            await StopEndpointAsync();
             return ExitCouldNotRun;
         }
     }
 
     PrintHeader();
+    if (await runner.CheckEventHubAsync(entry.Story) is { } eventHubProblem)
+    {
+        Console.ForegroundColor = ConsoleColor.Red;
+        Console.WriteLine($"Story not run. {eventHubProblem}");
+        Console.ResetColor();
+        return ExitCouldNotRun;
+    }
+
     if (entry.Story.WipeOnRun)
     {
         var wipe = await wiper.WipeAllAsync();
@@ -121,13 +115,11 @@ if (args.Length > 0)
             Console.ForegroundColor = ConsoleColor.Red;
             Console.WriteLine($"Wipe failed — story not run. {wipe.Summary}");
             Console.ResetColor();
-            await StopEndpointAsync();
             return ExitCouldNotRun;
         }
     }
     var result = await runner.RunAsync(entry);
 
-    await StopEndpointAsync();
     return result.AllPassed ? ExitPassed : ExitFailed;
 }
 
@@ -154,14 +146,7 @@ else
     }
 }
 
-await StopEndpointAsync();
 return ExitPassed;
-
-async Task StopEndpointAsync()
-{
-    if (endpointInstance is not null)
-        await endpointInstance.Stop().ConfigureAwait(false);
-}
 
 void PrintHeader()
 {

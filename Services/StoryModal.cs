@@ -42,6 +42,14 @@ public static class StoryModal
             DrawFrame(entry.Story.Name, left, top, rightW, boxH);
             RenderContent(lines, left, top, innerW, innerH);
 
+            if (await runner.CheckEventHubAsync(entry.Story) is { } eventHubProblem)
+            {
+                AddLine($"  ✗ {eventHubProblem}", ConsoleColor.Red);
+                AddLine("  Story not run, and nothing wiped.", ConsoleColor.Red);
+                Console.SetCursorPosition(left + 2, top + innerH);
+                return;
+            }
+
             // Wipe — silence the wiper's own console output
             if (entry.Story.WipeOnRun)
             {

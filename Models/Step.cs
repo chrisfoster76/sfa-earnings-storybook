@@ -51,7 +51,7 @@ public class Step
     public string? SaveResponseTo { get; set; }
 
     // ── Event step properties ────────────────────────────────────────────
-    /// <summary>Full type name of the NServiceBus event to publish (e.g. "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent").</summary>
+    /// <summary>Event type for Event Hub to publish, full or short name (e.g. "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent").</summary>
     public string? EventType { get; set; }
 
     // ── Sql step properties ──────────────────────────────────────────────

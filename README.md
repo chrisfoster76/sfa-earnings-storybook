@@ -1,6 +1,6 @@
 # SFA Earnings Storybook
 
-A .NET 8 console application for running integration test scenarios against the SFA Earnings system. Stories are JSON-defined multi-step workflows that can make HTTP calls, publish domain events to Azure Service Bus, and execute SQL queries — all chainable via a simple context templating system.
+A .NET 8 console application for running integration test scenarios against the SFA Earnings system. Stories are JSON-defined multi-step workflows that can make HTTP calls, publish domain events (through Event Hub), and execute SQL queries — all chainable via a simple context templating system.
 
 ## Getting Started
 
@@ -8,7 +8,7 @@ A .NET 8 console application for running integration test scenarios against the 
 
 - .NET 8 SDK
 - SQL Server (local) — if running stories that query the database
-- Azure Service Bus access — if running stories that publish events
+- [Event Hub](../../event-hub) running with `--env local` — if running stories that publish events or assert on captured events
 
 ### Configuration
 
@@ -18,7 +18,7 @@ Copy `appsettings.example.json` to `appsettings.json` and fill in your values:
 {
   "BaseUrl": "https://localhost:<port>",
   "Verbosity": "Normal",
-  "ServiceBusNamespace": "<your-namespace>.servicebus.windows.net",
+  "EventHubUrl": "http://localhost:5200",
   "Connections": {
     "Learning": "<connection-string>"
   },
@@ -35,7 +35,7 @@ Copy `appsettings.example.json` to `appsettings.json` and fill in your values:
 |---|---|
 | `BaseUrl` | Base URL of the target API |
 | `Verbosity` | Output level: `Quiet`, `Normal`, or `Verbose` |
-| `ServiceBusNamespace` | Azure Service Bus namespace (leave empty to skip Event steps) |
+| `EventHubUrl` | Event Hub's local API (default `http://localhost:5200`). Event steps publish through it |
 | `Connections` | Named SQL connection strings, referenced by SQL steps |
 | `DatabaseWipes` | Database cleanup configs run before stories with `wipeOnRun: true` |
 
@@ -61,7 +61,7 @@ Command-line runs (story id, `wipe`, `adhoc`) set the exit code, so runs can be 
 |---|---|
 | 0 | Passed: every step succeeded and every assertion passed (or the wipe / adhoc step succeeded) |
 | 1 | Failed: the story ran but a step failed or an assertion didn't pass (or the adhoc step failed) |
-| 2 | Could not run: unknown story id, wipe failed, adhoc file missing or bad usage |
+| 2 | Could not run: unknown story id, Event Hub not ready (see below), wipe failed, adhoc file missing or bad usage |
 
 A story with no assertions passes if its steps succeed. The interactive menu always exits with 0.
 
@@ -168,7 +168,9 @@ Makes a REST call to the configured `BaseUrl`.
 
 #### Event
 
-Publishes an NServiceBus domain event to Azure Service Bus.
+Publishes a domain event through [Event Hub](../../event-hub) (`POST {EventHubUrl}/events/publish`), which puts it on Service Bus. The payload is sent as written, after templating. Event Hub reads it into its own copy of the event type and answers 400, which the step shows, for an event type it can't publish or a payload that doesn't fit, including a property the type doesn't have.
+
+Event types Event Hub can publish: `ApprenticeshipCreatedEvent`, `LearningChangeApprovedEvent`, `LearningChangeRejectedEvent` (full or short name). To add one, add it to Event Hub.
 
 ```json
 {
@@ -179,6 +181,8 @@ Publishes an NServiceBus domain event to Azure Service Bus.
   "delayMs": 3000
 }
 ```
+
+**Event Hub must be listening to `local`.** Before wiping, the storybook calls `GET {EventHubUrl}/status` for any story with an enabled Event step or anything that reads the `EventHub` connection. If Event Hub isn't running, or is connected to another environment, the story isn't run and nothing is wiped. Otherwise a story would wipe the local databases and then publish its approvals into, say, DEMO. Adhoc Event steps are checked the same way.
 
 #### SQL
 

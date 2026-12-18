@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Text;
 using LearnerDataStorybook.Models;
 using Microsoft.Data.SqlClient;
-using NServiceBus;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -11,21 +10,45 @@ namespace LearnerDataStorybook.Services;
 public class StoryRunner
 {
     private readonly AppConfig _config;
-    private readonly IEndpointInstance? _endpointInstance;
+    private readonly EventHubClient _eventHub;
     private readonly IConsoleWriter _out;
     private readonly Verbosity _verbosity;
 
-    public StoryRunner(AppConfig config, IEndpointInstance? endpointInstance = null,
-        IConsoleWriter? output = null, Verbosity? verbosityOverride = null)
+    public StoryRunner(AppConfig config)
+        : this(config, new EventHubClient(config.EventHubUrl), new SystemConsoleWriter(), config.Verbosity) { }
+
+    private StoryRunner(AppConfig config, EventHubClient eventHub, IConsoleWriter output, Verbosity verbosity)
     {
         _config = config;
-        _endpointInstance = endpointInstance;
-        _out = output ?? new SystemConsoleWriter();
-        _verbosity = verbosityOverride ?? config.Verbosity;
+        _eventHub = eventHub;
+        _out = output;
+        _verbosity = verbosity;
     }
 
     public StoryRunner WithOutput(IConsoleWriter output) =>
-        new(_config, _endpointInstance, output, Verbosity.Normal);
+        new(_config, _eventHub, output, Verbosity.Normal);
+
+    // ── Event Hub readiness ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// Null when the story can run; otherwise why not. Call before wiping: a story run against an Event Hub
+    /// on another environment would wipe the local databases and then publish there.
+    /// </summary>
+    public async Task<string?> CheckEventHubAsync(Story story) =>
+        NeedsEventHub(story) ? await _eventHub.CheckReadyAsync() : null;
+
+    private static bool NeedsEventHub(Story story) =>
+        story.Steps.Any(s => !s.Disabled && (IsEventStep(s) || ReadsEventHub(s.ConnectionName)))
+        || story.Assertions.Any(a => ReadsEventHub(a.ConnectionName));
+
+    private static bool IsEventStep(Step step) =>
+        string.Equals(step.Type, "Event", StringComparison.OrdinalIgnoreCase);
+
+    // an EventHub read against a stopped EventHub would mislead: "expect 1" fails for the wrong reason, "expect 0" passes
+    private static bool ReadsEventHub(string? connectionName) =>
+        string.Equals(connectionName, EventHubConnectionName, StringComparison.OrdinalIgnoreCase);
+
+    private const string EventHubConnectionName = "EventHub";
 
     // ── Story entry point ─────────────────────────────────────────────────────
 
@@ -34,17 +57,6 @@ public class StoryRunner
         var sw    = Stopwatch.StartNew();
         var story = entry.Story;
         var context = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        // an EventHub assertion against a stopped EventHub would mislead: "expect 1" fails for the wrong reason, "expect 0" passes
-        if (story.Assertions.Any(a => string.Equals(a.ConnectionName, EventHubConnectionName, StringComparison.OrdinalIgnoreCase))
-            && !await IsEventHubRunningAsync())
-        {
-            _out.ForegroundColor = ConsoleColor.Red;
-            _out.WriteLine($"  EventHub isn't running at {_config.EventHubUrl}, and this story asserts on the events it captures. Start EventHub (--env local) and run again.");
-            _out.ResetColor();
-            sw.Stop();
-            return new StoryRunResult(false, 0, story.Assertions.Count, sw.Elapsed);
-        }
 
         var handler = new HttpClientHandler
         {
@@ -113,28 +125,18 @@ public class StoryRunner
         return new StoryRunResult(true, 0, 0, sw.Elapsed);
     }
 
-    private const string EventHubConnectionName = "EventHub";
-
-    private async Task<bool> IsEventHubRunningAsync()
-    {
-        try
-        {
-            using var http = new HttpClient { BaseAddress = new Uri(_config.EventHubUrl), Timeout = TimeSpan.FromSeconds(3) };
-            var response = await http.GetAsync("/events?limit=1");
-            return response.IsSuccessStatusCode;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     // ── Adhoc entry point ────────────────────────────────────────────────────
 
     public async Task<bool> RunAdhocStepAsync(Step step, string adhocFolder, Dictionary<string, string> context)
     {
         _out.WriteLine($"Adhoc: {step.Name}");
         _out.WriteLine(new string('─', 50));
+
+        if (IsEventStep(step) && await _eventHub.CheckReadyAsync() is { } eventHubProblem)
+        {
+            PrintError(eventHubProblem);
+            return false;
+        }
 
         var handler = new HttpClientHandler
         {
@@ -309,22 +311,9 @@ public class StoryRunner
 
     private async Task<bool> RunEventStepAsync(int stepNum, Step step, string folderPath, Dictionary<string, string> context)
     {
-        if (_endpointInstance is null)
-        {
-            PrintError("ServiceBusNamespace is not configured in appsettings.json — cannot publish events.");
-            return false;
-        }
-
         if (string.IsNullOrWhiteSpace(step.EventType))
         {
             PrintError($"Step '{step.Name}' is type Event but has no eventType specified.");
-            return false;
-        }
-
-        var eventType = ResolveEventType(step.EventType);
-        if (eventType is null)
-        {
-            PrintError($"Could not find event type '{step.EventType}' in any loaded assembly.");
             return false;
         }
 
@@ -349,17 +338,10 @@ public class StoryRunner
 
         PrintEventStepStart(stepNum, step, payload);
 
-        try
+        var problem = await _eventHub.PublishAsync(step.EventType, payload ?? "{}");
+        if (problem is not null)
         {
-            var eventObj = payload is not null
-                ? JsonConvert.DeserializeObject(payload, eventType)
-                : Activator.CreateInstance(eventType);
-
-            await _endpointInstance.Publish(eventObj!).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            PrintError($"Failed to publish event: {ex.Message}");
+            PrintError($"Failed to publish event. {problem}");
             return false;
         }
 
@@ -900,21 +882,6 @@ public class StoryRunner
         foreach (var (key, value) in context)
             template = template.Replace($"{{{key}}}", value);
         return template;
-    }
-
-    private static Type? ResolveEventType(string typeName)
-    {
-        foreach (var dll in Directory.GetFiles(AppContext.BaseDirectory, "*.dll"))
-        {
-            try { System.Reflection.Assembly.LoadFrom(dll); } catch { /* ignore */ }
-        }
-
-        bool isFullName = typeName.Contains('.');
-        return AppDomain.CurrentDomain.GetAssemblies()
-            .SelectMany(a => { try { return a.GetTypes(); } catch { return []; } })
-            .FirstOrDefault(t => isFullName
-                ? t.FullName == typeName
-                : t.Name == typeName);
     }
 
     private static string PrettyJson(string json)
