@@ -1,22 +1,29 @@
 {
   "name": "App. BiL Withdrawal before QP",
   "subGroup": "Return from a Break In Learning",
-  "description": "Creates a 2-year apprenticeship (2027-08-01 to 2029-07-31), then PUTs an update with a 3-month break in learning (pause 2028-07-31, resume 2028-11-01). The post-break expected end date is 2029-10-31 (original end 2029-07-31 pushed back by the 92-day break). Learner is withdrawn 7 days after resuming (2028-11-08).",
-  "extraDescription": "The four pre-break instalments should be £1k each but are being recalculated on update to be £3k.",
+  "description": "SLD POSTs a draft 1-year apprenticeship (2026-10-01 to 2027-09-30, £12,000 training + £3,000 EPA), the employer approves it, then SLD PUTs a break in learning (pause 2027-02-01, resume 2027-05-31) and a withdrawal 12 days after resuming (2027-06-12), before the qualifying period is met. The post-break earnings are removed; the four pre-break instalments (October to January, £1,000 each) are kept.",
   "wipeOnRun": true,
   "steps": [
     {
-      "name": "Commitments Approves an Apprenticeship",
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
       "type": "Event",
       "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
-      "payloadFile": "01-apprenticeship-created-event.json",
+      "payloadFile": "02-apprenticeship-created-event.json",
       "delayMs": 3000
     },
     {
       "name": "Get Learner Key",
       "type": "Sql",
       "connectionName": "Learning",
-      "queryFile": "02-get-learner-key.sql",
+      "queryFile": "03-get-learner-key.sql",
       "extract": {
         "learnerKey": "LearnerKey"
       }
@@ -25,7 +32,7 @@
       "name": "SLD Submits Break In Learning and Withdrawal",
       "verb": "PUT",
       "route": "/providers/10005077/learning/{learnerKey}",
-      "payloadFile": "03-put-break-and-withdrawal.json",
+      "payloadFile": "04-put-break-and-withdrawal.json",
       "extract": {}
     }
   ],
@@ -35,7 +42,12 @@
       "type": "SQL",
       "connectionName": "Earnings",
       "queryFile": "count-1k-instalments.sql",
-      "expected": "4"
+      "expected": [
+        {
+          "field": "Count",
+          "value": "4"
+        }
+      ]
     }
   ]
 }

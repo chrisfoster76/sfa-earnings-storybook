@@ -41,6 +41,7 @@
         "startDate": "2027-11-01",
         "expectedEndDate": "2028-10-31",
         "completionDate": "2028-05-01",
+        "achievementDate": "2028-05-01",
         "withdrawalDate": null,
         "pauseDate": null,
         "learningSupport": [],

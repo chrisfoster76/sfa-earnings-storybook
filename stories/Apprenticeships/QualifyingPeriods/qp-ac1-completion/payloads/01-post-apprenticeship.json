@@ -1,0 +1,42 @@
+{
+  "consumerReference": "testing",
+  "learner": {
+    "uln": 99999997,
+    "learnerRef": "string",
+    "firstname": "Casey",
+    "lastname": "Morgan",
+    "dob": "2000-11-04",
+    "email": "casey.morgan@test.com",
+    "hasEhcp": false
+  },
+  "delivery": {
+    "englishAndMaths": [],
+    "onProgramme": [
+      {
+        "standardCode": 21,
+        "learnAimRef": "ZPROG001",
+        "agreementId": "123",
+        "startDate": "2027-04-25",
+        "expectedEndDate": "2027-07-25",
+        "completionDate": null,
+        "withdrawalDate": null,
+        "pauseDate": null,
+        "learningSupport": [],
+        "care": {
+          "careleaver": false,
+          "employerConsent": false
+        },
+        "aimSequenceNumber": 1,
+        "costs": [
+          {
+            "trainingPrice": 2400,
+            "epaoPrice": 600,
+            "fromDate": "2027-04-25"
+          }
+        ],
+        "percentageOfTrainingLeft": 100,
+        "isFlexiJob": false
+      }
+    ]
+  }
+}

@@ -1,22 +1,30 @@
 {
   "name": "1: 14-day QP and census date reached; retain earnings",
   "subGroup": "Withdrawal",
-  "description": "Same as AC1 but the apprenticeship starts on the 25th of the month, so the 14-day qualifying window spans April into May. Withdrawal is recorded on exactly day 14 (2027-05-08), which meets the threshold — earnings should be retained. Tests across a Census Date.",
+  "description": "Same as AC1 but the apprenticeship starts on the 25th of the month, so the 14-day qualifying window spans April into May. SLD POSTs it as a draft and the employer approves it before the PUT. Withdrawal is recorded on exactly day 14 (2027-05-08), which meets the threshold — earnings should be retained. Tests across a Census Date.",
   "extraDescription": "Covers FLP-1424 AC1.",
   "wipeOnRun": true,
   "steps": [
     {
-      "name": "Commitments Approves an Apprenticeship",
+      "name": "SLD Creates a Draft Apprenticeship",
+      "verb": "POST",
+      "route": "/providers/10005077/learners",
+      "payloadFile": "01-post-apprenticeship.json",
+      "extract": {},
+      "delayMs": 3000
+    },
+    {
+      "name": "Employer Approves the Draft Apprenticeship",
       "type": "Event",
       "eventType": "SFA.DAS.CommitmentsV2.Messages.Events.ApprenticeshipCreatedEvent",
-      "payloadFile": "01-apprenticeship-created-event.json",
+      "payloadFile": "02-apprenticeship-created-event.json",
       "delayMs": 3000
     },
     {
       "name": "Get Learner Key",
       "type": "Sql",
       "connectionName": "Learning",
-      "queryFile": "02-get-learner-key.sql",
+      "queryFile": "03-get-learner-key.sql",
       "extract": {
         "learnerKey": "LearnerKey"
       }
@@ -25,7 +33,7 @@
       "name": "SLD Records Withdrawal (14 days in learning — exactly meets qualifying period, crossing April/May boundary)",
       "verb": "PUT",
       "route": "/providers/10005077/learning/{learnerKey}",
-      "payloadFile": "03-put-withdrawal.json",
+      "payloadFile": "04-put-withdrawal.json",
       "extract": {}
     }
   ],

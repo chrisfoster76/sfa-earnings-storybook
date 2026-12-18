@@ -4,6 +4,10 @@ See `C:\code\sfa\projects\earnings\utilities\earnings-storybook.md` for the stor
 
 ---
 
+**Active plan: [STALE-STORIES-PLAN.md](STALE-STORIES-PLAN.md)** (2026-12-18) covers the stale stories found by a check of the whole storybook, including the migration below. Start there.
+
+---
+
 ## WIP — migrating legacy-created stories to the draft POST → approve route (started 2026-10-26)
 
 ### Why
@@ -31,17 +35,19 @@ Template: `stories/Apprenticeships/ApprovalsIntegration/apprenticeship-approvals
 
 ### Progress — `Apprenticeships/BreakInLearning` group (9 stories)
 
-- [~] `apprenticeship-break-in-learning`: converted. The user ran it and assertions 1, 2 and 4 passed. **Assertion 3 (1 Completion + 1 Balancing in AY 2728) FAILS.**
-- [ ] `apprenticeship-bil-completion-after-qp`
+- [x] `apprenticeship-break-in-learning`: converted; `achievementDate` added; all 4 assertions pass (2026-12-18).
+- [x] `apprenticeship-bil-completion-after-qp`: migrated, passes (2026-12-18)
 - [ ] `apprenticeship-bil-completion-before-qp`
 - [ ] `apprenticeship-bil-pause-after-qp`
 - [ ] `apprenticeship-bil-pause-before-qp`
 - [ ] `apprenticeship-bil-price-change`
-- [ ] `apprenticeship-bil-withdrawal-30d`
-- [ ] `apprenticeship-bil-withdrawal-7d`
+- [x] `apprenticeship-bil-withdrawal-30d`: migrated, passes (2026-12-18)
+- [x] `apprenticeship-bil-withdrawal-7d`: migrated, passes (2026-12-18)
 - [ ] `apprenticeship-bil-withdrawal-after-qp`
 
 ### Resume here: the missing Completion instalment
+
+**Resolved 2026-12-18:** `achievementDate` set equal to `completionDate` (Chris's decision) and added to `04-put-break-and-completion.json`; the £8000 puzzle is explained in STALE-STORIES-PLAN.md (1A). Passes 2026-12-18. The history below is kept for reference.
 
 What the DB showed after the run:
 - 12 × £266.67 Regular in 2627, 6 × £266.67 Regular in 2728 (periods 4–9), and 1 × £1,600 Balancing in 2728 period 10.
@@ -56,6 +62,10 @@ Next steps:
 1. Decide what achievement date to add to the post-break item of `04-put-break-and-completion.json` (probably on or after the 2028-05-01 completion), and which period the Completion assertion should then expect.
 2. Re-run, then roll the pattern out to the other 8.
 3. Expect the same `achievementDate` gap in `apprenticeship-bil-completion-after-qp` (asserts Completion £3000 in period 12) and in `apprenticeship-bil-price-change`.
+
+### `Apprenticeships/QualifyingPeriods` group (14 stories): migrated 2026-12-18
+
+All 14 migrated with `scripts/stale-stories/migrate_legacy_story.py` and run; the 8 with assertions pass. Details in STALE-STORIES-PLAN.md (1C).
 
 ### `Apprenticeships/IncentiveEligibility` group (11 stories): converted 2026-11-05, not yet run
 
